@@ -276,4 +276,21 @@ internal class ForkFixTests
 
         Assert.That(cal.Events.Single().Summary, Is.EqualTo("Master"));
     }
+
+    [Test]
+    public void EmptyListProperty_IsNotWritten()
+    {
+        var cal = Load(WrapInEvent("DTSTART:20240104T100000Z\r\n"));
+        cal.Events[0].Categories = new System.Collections.Generic.List<string>();
+        cal.Events[0].Resources = new System.Collections.Generic.List<string>();
+
+        var serialized = CalendarSerializer.Serialize(cal);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(serialized, Does.Not.Contain("CATEGORIES"));
+            Assert.That(serialized, Does.Not.Contain("RESOURCES"));
+            Assert.That(Load(serialized).Events, Has.Count.EqualTo(1));
+        }
+    }
 }

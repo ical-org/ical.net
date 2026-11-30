@@ -4,6 +4,7 @@
 //
 
 using System;
+using System.Linq;
 using System.Collections;
 using System.Runtime.Serialization;
 using Ical.Net.DataTypes;
@@ -117,6 +118,12 @@ public abstract class CalendarPropertyConverter
 
     internal void WriteProperty(CalendarWriter writer, ICalendarProperty property)
     {
+        // A property whose values are all missing or empty lists has no content line: "NAME" alone cannot be read back.
+        if (property.Values.All(static value => value is null || (value is not string && value is System.Collections.IEnumerable items && !items.Cast<object>().Any())))
+        {
+            return;
+        }
+
         if (IsListValue)
         {
             // Write comma-separated list of values
