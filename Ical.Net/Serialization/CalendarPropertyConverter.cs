@@ -39,6 +39,13 @@ public abstract class CalendarPropertyConverter
         {
             reader.ReadNextValueAsBase64();
         }
+        else if (string.Equals(property.Parameters.Get("ENCODING"), "QUOTED-PRINTABLE", StringComparison.OrdinalIgnoreCase))
+        {
+            // Not an RFC 5545 encoding, but vCalendar 1.0 style producers still send it.
+            // The value is decoded here and written back unencoded, so the parameter no longer applies.
+            reader.DecodeQuotedPrintableValue();
+            property.Parameters.Remove("ENCODING");
+        }
 
         object? propertyValue;
 

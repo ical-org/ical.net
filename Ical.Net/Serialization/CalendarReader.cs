@@ -498,6 +498,64 @@ public sealed class CalendarReader
         _contentLine = _contentLine.Slice(0, 1 + written);
     }
 
+    /// <summary>
+    /// Decodes a quoted-printable value in place. Decoded bytes that are significant
+    /// in a TEXT value are escaped, so they are read back as literal characters.
+    /// </summary>
+    internal void DecodeQuotedPrintableValue()
+    {
+        GetRawValueBytes(out var value);
+
+        var written = 0;
+        for (var i = 0; i < value.Length; i++)
+        {
+            var b = value[i];
+
+            if (b == (byte) '=')
+            {
+                if (i + 2 >= value.Length
+                    || !TryGetHexValue(value[i + 1], out var high)
+                    || !TryGetHexValue(value[i + 2], out var low))
+                {
+                    // Soft line break or stray '='
+                    continue;
+                }
+
+                b = (byte) ((high << 4) | low);
+                i += 2;
+
+                // Three encoded bytes become at most two, so writing never overtakes reading.
+                if (b is (byte) '\\' or (byte) ',' or (byte) ';')
+                {
+                    value[written++] = (byte) '\\';
+                }
+                else if (b == (byte) '\n')
+                {
+                    value[written++] = (byte) '\\';
+                    b = (byte) 'n';
+                }
+            }
+
+            value[written++] = b;
+        }
+
+        // Update length of the value, including value separator ':'
+        _contentLine = _contentLine.Slice(0, 1 + written);
+    }
+
+    private static bool TryGetHexValue(byte c, out int value)
+    {
+        value = c switch
+        {
+            >= (byte) '0' and <= (byte) '9' => c - '0',
+            >= (byte) 'A' and <= (byte) 'F' => c - 'A' + 10,
+            >= (byte) 'a' and <= (byte) 'f' => c - 'a' + 10,
+            _ => -1
+        };
+
+        return value >= 0;
+    }
+
     public byte[] ReadBinaryValue()
     {
         GetRawValueBytes(out var lineBytes);

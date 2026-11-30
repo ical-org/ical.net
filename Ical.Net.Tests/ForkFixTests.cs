@@ -25,6 +25,46 @@ internal class ForkFixTests
 
     private static Calendar Load(string ics) => CalendarSerializer.Deserialize<Calendar>(ics);
 
+    [TestCase("Library=20Tea", "Library Tea")]
+    [TestCase("line1=0D=0A<br class=3D\"clear\" />", "line1\r\n<br class=\"clear\" />")]
+    [TestCase("Mic=\r\n rosoft", "Microsoft")]
+    [TestCase("caf=C3=A9", "café")]
+    [TestCase("abc=", "abc")]
+    public void QuotedPrintable_TextIsDecoded(string encoded, string expected)
+    {
+        var cal = Load(WrapInEvent(
+            $"DTSTART:20240104T100000Z\r\nSUMMARY;ENCODING=QUOTED-PRINTABLE:{encoded}\r\n"));
+
+        Assert.That(cal.Events[0].Summary, Is.EqualTo(expected));
+    }
+
+    [TestCase("a=2Cb=3Bc=5Cd", "a,b;c\\d")]
+    [TestCase("=41=", "A")]
+    [TestCase("=4", "4")]
+    [TestCase("", "")]
+    public void QuotedPrintable_DecodedDelimitersAreLiteral(string encoded, string expected)
+    {
+        var cal = Load(WrapInEvent(
+            $"DTSTART:20240104T100000Z\r\nSUMMARY;ENCODING=quoted-printable:{encoded}\r\n"));
+
+        Assert.That(cal.Events[0].Summary ?? string.Empty, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void QuotedPrintable_IsSerializedAsPlainText()
+    {
+        var cal = Load(WrapInEvent(
+            "DTSTART:20240104T100000Z\r\nSUMMARY;ENCODING=QUOTED-PRINTABLE:Library=20Tea=2C=20caf=C3=A9\r\n"));
+
+        var serialized = CalendarSerializer.Serialize(cal);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(GetLine(serialized, "SUMMARY"), Is.EqualTo(@"SUMMARY:Library Tea\, café"));
+            Assert.That(Load(serialized).Events[0].Summary, Is.EqualTo("Library Tea, café"));
+        }
+    }
+
     [Test]
     public void Geo_RoundTripsThroughSerializer()
     {
