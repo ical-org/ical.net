@@ -253,7 +253,10 @@ public partial class CalendarSerializer
         var property = converter.ReadProperty(reader, name, options);
 
         // Add the property to the current component
-        component.Properties.Add(property);
+        if (property != null)
+        {
+            component.Properties.Add(property);
+        }
 
         return ContentLineResult.Continue;
     }

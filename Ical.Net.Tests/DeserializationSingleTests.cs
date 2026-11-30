@@ -30,7 +30,7 @@ public class DeserializationSingleTests
     {
         Assert.That(() =>
         {
-            _ = CalendarSerializer.Deserialize<Calendar>(IcsFiles.DateTime1);
+            _ = CalendarSerializer.Deserialize<Calendar>(IcsFiles.DateTime1, new CalendarSerializerOptions { StrictParsing = true });
         }, Throws.Exception.TypeOf<SerializationException>());
     }
 }

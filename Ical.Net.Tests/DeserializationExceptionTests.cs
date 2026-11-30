@@ -200,7 +200,7 @@ public class DeserializationExceptionTests
         TestName = "NoColonBeforePropertyValue")]
     public void MalformedLine_MissingColon_Tests(string ics)
     {
-        Assert.That(() => CalendarSerializer.Deserialize<Calendar>(ics),
+        Assert.That(() => CalendarSerializer.Deserialize<Calendar>(ics, new CalendarSerializerOptions { StrictParsing = true }),
             Throws.Exception.TypeOf<SerializationException>()
                 .With.Message.Contains("Failed to parse"));
     }

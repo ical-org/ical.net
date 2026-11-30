@@ -354,4 +354,28 @@ internal class ForkFixTests
 
         Assert.That(cal.Events.Single().Uid, Is.EqualTo("case"));
     }
+
+    [TestCase("ORGANIZER;CN=\"Luis Sanchez\":luis.sanchez@example.com", "ORGANIZER")]
+    [TestCase("CREATED:00001231T000000Z", "CREATED")]
+    [TestCase("LAST-MODIFIED:1234", "LAST-MODIFIED")]
+    public void UnreadableValue_DropsOnlyThatProperty(string line, string name)
+    {
+        var cal = Load(WrapInEvent($"DTSTART:20240104T100000Z\r\n{line}\r\nSUMMARY:Still here\r\n"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cal.Events[0].Properties.ContainsKey(name), Is.False);
+            Assert.That(cal.Events[0].Summary, Is.EqualTo("Still here"));
+            Assert.That(cal.Events[0].DtStart, Is.EqualTo(new CalDateTime(2024, 1, 4, 10, 0, 0, "UTC")));
+        }
+    }
+
+    [Test]
+    public void UnreadableValue_ThrowsWhenParsingStrictly()
+    {
+        var ics = WrapInEvent("DTSTART:20240104T100000Z\r\nCREATED:00001231T000000Z\r\n");
+
+        Assert.That(() => CalendarSerializer.Deserialize<Calendar>(ics, new CalendarSerializerOptions { StrictParsing = true }),
+            Throws.TypeOf<System.Runtime.Serialization.SerializationException>());
+    }
 }

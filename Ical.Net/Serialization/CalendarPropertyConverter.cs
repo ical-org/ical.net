@@ -27,7 +27,11 @@ public abstract class CalendarPropertyConverter
 
     internal abstract void WriteObjectParameters(CalendarWriter writer, ICalendarParameterCollectionContainer container);
 
-    internal CalendarProperty ReadProperty(
+    /// <returns>
+    /// The property, or <see langword="null"/> when its value cannot be read and
+    /// <see cref="CalendarSerializerOptions.StrictParsing"/> is off.
+    /// </returns>
+    internal CalendarProperty? ReadProperty(
         CalendarReader reader,
         string name,
         CalendarSerializerOptions options)
@@ -53,6 +57,12 @@ public abstract class CalendarPropertyConverter
         try
         {
             propertyValue = ReadObject(reader, property.Parameters);
+        }
+        catch (Exception) when (!options.StrictParsing)
+        {
+            // One unreadable value, such as a malformed date or an organizer that is not a URI,
+            // drops that property rather than the whole calendar.
+            return null;
         }
         catch (Exception ex) when (ex is not SerializationException)
         {
