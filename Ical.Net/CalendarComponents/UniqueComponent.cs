@@ -99,12 +99,14 @@ public class UniqueComponent : CalendarComponent, IUniqueComponent, IComparable<
         if (obj is not RecurringComponent rec || rec == this)
             return base.Equals(obj);
 
-        if (Uid != null)
+        if (!string.Equals(Uid, rec.Uid, StringComparison.Ordinal))
         {
-            return Uid.Equals(rec.Uid);
+            return false;
         }
 
-        return Uid == rec.Uid;
+        // A series master and its overrides share a UID; RECURRENCE-ID tells them apart (RFC 5545 section 3.8.4.4).
+        var recurrenceId = (this as RecurringComponent)?.RecurrenceIdentifier?.StartTime;
+        return Equals(recurrenceId, rec.RecurrenceIdentifier?.StartTime);
     }
 
     public override int GetHashCode() => Uid?.GetHashCode() ?? base.GetHashCode();

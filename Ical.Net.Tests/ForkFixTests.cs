@@ -253,4 +253,27 @@ internal class ForkFixTests
 
         Assert.That(vtz.TimeZoneInfos, Has.Count.LessThanOrEqualTo(2));
     }
+
+    [Test]
+    public void Events_RemovingAnOverrideKeepsTheSeriesMaster()
+    {
+        var cal = Load(
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\n"
+            + "BEGIN:VEVENT\r\nUID:series\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240101T090000Z\r\nSUMMARY:Master\r\nRRULE:FREQ=DAILY;COUNT=5\r\nEND:VEVENT\r\n"
+            + "BEGIN:VEVENT\r\nUID:series\r\nDTSTAMP:20240101T000000Z\r\nDTSTART:20240103T100000Z\r\nSUMMARY:Override\r\nRECURRENCE-ID:20240103T090000Z\r\nEND:VEVENT\r\n"
+            + "END:VCALENDAR\r\n");
+
+        var master = cal.Events.Single(e => e.RecurrenceIdentifier == null);
+        var overrideEvent = cal.Events.Single(e => e.RecurrenceIdentifier != null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(overrideEvent, Is.Not.EqualTo(master));
+            Assert.That(cal.Events.Contains(overrideEvent), Is.True);
+        }
+
+        cal.Events.Remove(overrideEvent);
+
+        Assert.That(cal.Events.Single().Summary, Is.EqualTo("Master"));
+    }
 }
