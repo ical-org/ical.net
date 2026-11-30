@@ -119,7 +119,12 @@ public abstract class RecurringComponent : UniqueComponent, IRecurringComponent
     /// </summary>
     public virtual RecurrenceIdentifier? RecurrenceIdentifier
     {
-        get => Properties.Get<RecurrenceIdentifier>("RECURRENCE-ID");
+        get
+        {
+            // Some clients write 0001-01-01 as a placeholder for "no recurrence id".
+            var value = Properties.Get<RecurrenceIdentifier>("RECURRENCE-ID");
+            return value?.StartTime is { Year: 1, Month: 1, Day: 1 } ? null : value;
+        }
         set => Properties.Set("RECURRENCE-ID", value);
     }
 

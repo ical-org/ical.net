@@ -203,4 +203,22 @@ internal class ForkFixTests
             Assert.That(roundTripped.GetOccurrences(DateTimeZone.Utc).Take(50).Count(), Is.EqualTo(4));
         }
     }
+
+    [TestCase("RECURRENCE-ID:00010101T000000")]
+    [TestCase("RECURRENCE-ID:00010101T000000Z")]
+    [TestCase("RECURRENCE-ID;VALUE=DATE:00010101")]
+    public void RecurrenceId_MinValueIsTreatedAsMissing(string line)
+    {
+        var cal = Load(WrapInEvent($"DTSTART:20240104T100000Z\r\n{line}\r\n"));
+
+        Assert.That(cal.Events[0].RecurrenceIdentifier, Is.Null);
+    }
+
+    [Test]
+    public void RecurrenceId_RealValueIsKept()
+    {
+        var cal = Load(WrapInEvent("DTSTART:20240104T100000Z\r\nRECURRENCE-ID:20240104T100000Z\r\n"));
+
+        Assert.That(cal.Events[0].RecurrenceIdentifier?.StartTime, Is.EqualTo(new CalDateTime(2024, 1, 4, 10, 0, 0, "UTC")));
+    }
 }
