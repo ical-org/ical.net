@@ -5034,4 +5034,30 @@ END:VCALENDAR";
             new LocalDateTime(2025, 1, 20, 9, 0),
         }));
     }
+
+    [Test]
+    public void OccurrencesStillRunningAtPeriodStartAreIncludedAcrossTwoHourDstChange()
+    {
+        // Antarctica/Troll switches between +00 and +02, so a nominal day spanning
+        // the October fall-back lasts 26 hours instead of 24.
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2025, 10, 1, 0, 0, 0, "Antarctica/Troll"),
+            Duration = Duration.FromDays(1),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Minutely, 30),
+        };
+    
+        var tz = DateTimeZoneProviders.Tzdb["Antarctica/Troll"];
+        var result = evt.GetOccurrences(tz, Instant.FromUtc(2025, 10, 26, 10, 0))
+            .Take(2)
+            .Select(x => x.Start.ToInstant())
+            .ToList();
+    
+        Assert.That(result, Is.EqualTo(new[]
+        {
+            // Starts 10:30 local (+02), ends Oct 26 10:30 local (+00) = 10:30 UTC
+            Instant.FromUtc(2025, 10, 25, 8, 30),
+            Instant.FromUtc(2025, 10, 25, 9, 0),
+        }));
+    }
 }

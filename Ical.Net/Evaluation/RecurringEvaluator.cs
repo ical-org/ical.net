@@ -73,22 +73,6 @@ public abstract class RecurringEvaluator : IEvaluator
         ZonedDateTime periodStart,
         EvaluationOptions? options) => Evaluate(referenceDate, periodStart.Zone, periodStart.ToInstant(), options);
 
-    /// <summary>
-    /// Gets the earliest start of an occurrence that can still be running at <paramref name="periodStart"/>.
-    /// </summary>
-    private Instant? GetEarliestOverlappingStart(ZonedDateTime reference, Instant? periodStart)
-    {
-        if (periodStart is null)
-        {
-            return null;
-        }
-
-        var length = GetEnd(reference).ToInstant() - reference.ToInstant();
-
-        // Nominal durations can be an hour longer across a daylight saving change
-        return periodStart.Value - length - NodaTime.Duration.FromHours(1);
-    }
-
     public virtual IEnumerable<EvaluationPeriod> Evaluate(
         CalDateTime referenceDate,
         DateTimeZone timeZone,
@@ -162,5 +146,25 @@ public abstract class RecurringEvaluator : IEvaluator
             .HandleEvaluationExceptions();
 
         return periods;
+    }
+
+    /// <summary>
+    /// Gets the earliest start of an occurrence that can still be running at <paramref name="periodStart"/>.
+    /// </summary>
+    private Instant? GetEarliestOverlappingStart(ZonedDateTime reference, Instant? periodStart)
+    {
+        if (periodStart is null)
+        {
+            return null;
+        }
+
+        var length = GetEnd(reference).ToInstant() - reference.ToInstant();
+
+        // Nominal durations (days/weeks) can be longer across an offset change (e.g. daylight saving).
+        // Offset change must be within the difference between its extreme offsets.
+        var zone = reference.Zone;
+        var maxOffsetChange = NodaTime.Duration.FromSeconds(zone.MaxOffset.Seconds - zone.MinOffset.Seconds);
+
+        return periodStart.Value - length - maxOffsetChange;
     }
 }
