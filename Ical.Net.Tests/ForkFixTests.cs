@@ -221,4 +221,36 @@ internal class ForkFixTests
 
         Assert.That(cal.Events[0].RecurrenceIdentifier?.StartTime, Is.EqualTo(new CalDateTime(2024, 1, 4, 10, 0, 0, "UTC")));
     }
+
+    [Test]
+    public void MultipleRRules_LoadAndEvaluateWithoutThrowing()
+    {
+        var cal = Load(WrapInEvent(
+            "DTSTART:20240101T090000Z\r\nDURATION:PT1H\r\nRRULE:FREQ=DAILY;COUNT=3\r\nRRULE:FREQ=WEEKLY;COUNT=2\r\n"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cal.Events[0].RecurrenceRule, Is.Not.Null);
+            Assert.That(cal.GetOccurrences(DateTimeZone.Utc).Take(50).Count(), Is.GreaterThan(0));
+        }
+    }
+
+    [Test]
+    public void ExRule_LoadsAndEvaluatesWithoutThrowing()
+    {
+        var cal = Load(WrapInEvent(
+            "DTSTART:20240101T090000Z\r\nDURATION:PT1H\r\nRRULE:FREQ=DAILY;COUNT=5\r\nEXRULE:FREQ=DAILY;INTERVAL=2;COUNT=2\r\n"));
+
+        Assert.That(cal.GetOccurrences(DateTimeZone.Utc).Take(50).Count(), Is.GreaterThan(0));
+    }
+
+    [TestCase("America/New_York")]
+    [TestCase("Europe/Berlin")]
+    [TestCase("America/Phoenix")]
+    public void VTimeZone_WithoutHistoricalDataStaysSmall(string tzId)
+    {
+        var vtz = VTimeZone.FromDateTimeZone(tzId, new DateTime(2024, 1, 1), false);
+
+        Assert.That(vtz.TimeZoneInfos, Has.Count.LessThanOrEqualTo(2));
+    }
 }
