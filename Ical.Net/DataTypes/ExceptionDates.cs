@@ -34,6 +34,24 @@ public class ExceptionDates : PeriodListWrapperBase
     }
 
     /// <summary>
+    /// Adds a date as its own EXDATE content line, if it doesn't already exist.
+    /// Readers that only look at the first value of a content line then still see every exception.
+    /// </summary>
+    public ExceptionDates AddAsOwnLine(CalDateTime dt)
+    {
+        if (Contains(dt))
+        {
+            return this;
+        }
+
+        var periodList = new PeriodList();
+        periodList.Add(new Period(dt));
+        ListOfPeriodList.Add(periodList);
+
+        return this;
+    }
+
+    /// <summary>
     /// Adds a range of dates to the list, if they don't already exist.
     /// </summary>
     public ExceptionDates AddRange(IEnumerable<CalDateTime> dates)

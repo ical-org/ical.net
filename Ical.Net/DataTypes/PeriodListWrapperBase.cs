@@ -40,22 +40,24 @@ public abstract class PeriodListWrapperBase
     /// </summary>
     public bool Contains(CalDateTime dt)
     {
-        var periodList = GetPeriodList(dt);
+        var dtPeriod = new Period(dt);
 
-        return periodList?
-            .FirstOrDefault(period => Equals(period.StartTime, dt)) != null;
+        // Dates with the same time zone and kind can be spread over several content lines.
+        return ListOfPeriodList.Any(periodList => periodList.Contains(dtPeriod));
     }
 
     /// <inheritdoc cref="PeriodList.Remove"/>
     public bool Remove(CalDateTime dt)
     {
-        var periodList = GetPeriodList(dt);
-
-        if (periodList == null) return false;
-
         var dtPeriod = new Period(dt);
+        var removed = false;
 
-        return periodList.Remove(dtPeriod);
+        foreach (var periodList in ListOfPeriodList)
+        {
+            removed |= periodList.Remove(dtPeriod);
+        }
+
+        return removed;
     }
 
     private protected PeriodList GetOrCreatePeriodList(CalDateTime dt)

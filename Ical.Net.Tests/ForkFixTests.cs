@@ -293,4 +293,40 @@ internal class ForkFixTests
             Assert.That(Load(serialized).Events, Has.Count.EqualTo(1));
         }
     }
+
+    [Test]
+    public void ExceptionDates_OnSeparateLinesCanBeFoundAndRemoved()
+    {
+        var cal = Load(WrapInEvent(
+            "DTSTART:20240101T090000Z\r\nDURATION:PT1H\r\nRRULE:FREQ=DAILY;COUNT=5\r\nEXDATE:20240102T090000Z\r\nEXDATE:20240104T090000Z\r\n"));
+        var exceptions = cal.Events[0].ExceptionDates;
+        var second = new CalDateTime(2024, 1, 4, 9, 0, 0, "UTC");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exceptions.Contains(second), Is.True);
+            Assert.That(exceptions.Remove(second), Is.True);
+            Assert.That(exceptions.GetAllDates().Count(), Is.EqualTo(1));
+            Assert.That(CalendarSerializer.Serialize(cal).Split(["\r\n"], StringSplitOptions.None).Count(l => l.StartsWith("EXDATE", StringComparison.Ordinal)), Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void ExceptionDates_AddAsOwnLineWritesOneLinePerDate()
+    {
+        var cal = Load(WrapInEvent("DTSTART:20240101T090000Z\r\nDURATION:PT1H\r\nRRULE:FREQ=DAILY;COUNT=5\r\n"));
+        var exceptions = cal.Events[0].ExceptionDates;
+
+        exceptions.AddAsOwnLine(new CalDateTime(2024, 1, 2, 9, 0, 0, "UTC"));
+        exceptions.AddAsOwnLine(new CalDateTime(2024, 1, 4, 9, 0, 0, "UTC"));
+        exceptions.AddAsOwnLine(new CalDateTime(2024, 1, 4, 9, 0, 0, "UTC"));
+
+        var lines = CalendarSerializer.Serialize(cal).Split(["\r\n"], StringSplitOptions.None).Where(l => l.StartsWith("EXDATE", StringComparison.Ordinal)).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(lines, Is.EqualTo(new[] { "EXDATE:20240102T090000Z", "EXDATE:20240104T090000Z" }));
+            Assert.That(cal.GetOccurrences(DateTimeZone.Utc).Take(50).Count(), Is.EqualTo(3));
+        }
+    }
 }
