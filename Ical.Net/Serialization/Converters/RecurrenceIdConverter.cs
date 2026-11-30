@@ -55,10 +55,12 @@ internal class RecurrenceIdConverter : CalendarPropertyConverter<RecurrenceIdent
 
     public override void WriteParameters(CalendarWriter writer, IEnumerable<CalendarParameter> parameters, ICalendarParameterCollectionContainer container)
     {
-        // Exclude VALUE parameter because it is
-        // written based on the property value.
-        parameters = parameters
-            .Where(x => !x.Name.Equals("VALUE", StringComparison.OrdinalIgnoreCase));
+        // Exclude VALUE, TZID and RANGE parameters because they
+        // are written based on the property value.
+        parameters = parameters.Where(x =>
+            !x.Name.Equals("VALUE", StringComparison.OrdinalIgnoreCase)
+            && !x.Name.Equals("TZID", StringComparison.OrdinalIgnoreCase)
+            && !x.Name.Equals("RANGE", StringComparison.OrdinalIgnoreCase));
 
         base.WriteParameters(writer, parameters, container);
     }

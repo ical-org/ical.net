@@ -110,6 +110,23 @@ internal class ForkFixTests
             Is.EqualTo("GEO:37.386013123456;-122.082932123456"));
     }
 
+    [TestCase("RECURRENCE-ID;TZID=America/Phoenix:20240104T100000")]
+    [TestCase("RECURRENCE-ID;RANGE=THISANDFUTURE:20240104T100000Z")]
+    [TestCase("RECURRENCE-ID;TZID=America/Phoenix;RANGE=THISANDFUTURE:20240104T100000")]
+    [TestCase("RECURRENCE-ID;VALUE=DATE:20240104")]
+    [TestCase("RECURRENCE-ID;X-CUSTOM=1:20240104T100000Z")]
+    public void RecurrenceId_ParametersAreNotDuplicated(string line)
+    {
+        var first = CalendarSerializer.Serialize(Load(WrapInEvent($"DTSTART:20240110T100000Z\r\n{line}\r\n")));
+        var second = CalendarSerializer.Serialize(Load(first));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(GetLine(first, "RECURRENCE-ID"), Is.EqualTo(line));
+            Assert.That(GetLine(second, "RECURRENCE-ID"), Is.EqualTo(line));
+        }
+    }
+
     [TestCase("Europe/Dublin")]
     [TestCase("Europe/Berlin")]
     [TestCase("Europe/London")]
