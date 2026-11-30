@@ -162,4 +162,45 @@ internal class ForkFixTests
             Assert.That(gmt.OffsetTo?.Offset, Is.EqualTo(TimeSpan.Zero));
         }
     }
+
+    [TestCase(2024, 2, 29, false)]
+    [TestCase(2024, 2, 29, true)]
+    [TestCase(1904, 2, 29, true)]
+    public void VTimeZone_LeapDayEarliestDateIsSupported(int year, int month, int day, bool includeHistoricalData)
+    {
+        var vtz = VTimeZone.FromDateTimeZone("America/New_York", new DateTime(year, month, day), includeHistoricalData);
+
+        Assert.That(vtz.TimeZoneInfos, Is.Not.Empty);
+    }
+
+    [TestCase("DTSTART;TZID=Australia/Sydney:20240101T090000", "20240104T220000Z", 5)]
+    [TestCase("DTSTART;TZID=Australia/Sydney:20240101T090000", "20240104T215959Z", 4)]
+    [TestCase("DTSTART;TZID=America/New_York:20240101T090000", "20240105T140000Z", 5)]
+    [TestCase("DTSTART;TZID=America/New_York:20240101T090000", "20240105T100000Z", 4)]
+    [TestCase("DTSTART:20240101T090000Z", "20240105T090000Z", 5)]
+    [TestCase("DTSTART:20240101T090000", "20240105T090000", 5)]
+    [TestCase("DTSTART;TZID=Australia/Sydney:20240101T090000", "20240105T090000", 5)]
+    [TestCase("DTSTART;TZID=Australia/Sydney:20240101T090000", "20240105", 4)]
+    public void Until_BoundsOccurrences(string dtStart, string until, int expectedCount)
+    {
+        var cal = Load(WrapInEvent($"{dtStart}\r\nDURATION:PT1H\r\nRRULE:FREQ=DAILY;UNTIL={until}\r\n"));
+
+        Assert.That(cal.GetOccurrences(DateTimeZone.Utc).Take(50).Count(), Is.EqualTo(expectedCount));
+    }
+
+    [TestCase("DTSTART;TZID=Australia/Sydney:20240104T153000\r\nDURATION:PT1H", "RRULE:FREQ=WEEKLY;UNTIL=20240125T135959Z")]
+    [TestCase("DTSTART;VALUE=DATE:20240104\r\nDTEND;VALUE=DATE:20240105", "RRULE:FREQ=WEEKLY;UNTIL=20240125")]
+    public void Until_RoundTripsUnchanged(string start, string rrule)
+    {
+        var original = Load(WrapInEvent($"{start}\r\n{rrule}\r\n"));
+        var serialized = CalendarSerializer.Serialize(original);
+        var roundTripped = Load(serialized);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(GetLine(serialized, "RRULE"), Is.EqualTo(rrule));
+            Assert.That(original.GetOccurrences(DateTimeZone.Utc).Take(50).Count(), Is.EqualTo(4));
+            Assert.That(roundTripped.GetOccurrences(DateTimeZone.Utc).Take(50).Count(), Is.EqualTo(4));
+        }
+    }
 }
