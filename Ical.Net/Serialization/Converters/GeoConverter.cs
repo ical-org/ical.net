@@ -23,6 +23,7 @@ internal class GeoConverter : CalendarPropertyConverter<GeographicLocation>
 
     public override void Write(CalendarWriter writer, GeographicLocation value)
     {
-        writer.WriteValue(value.ToString());
+        // GEO is two floats separated by ";" (RFC 5545 3.8.1.6), not TEXT, so the separator must not be escaped.
+        writer.WriteValueRaw(value.ToString());
     }
 }
