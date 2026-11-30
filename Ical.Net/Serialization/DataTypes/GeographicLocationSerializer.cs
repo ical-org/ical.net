@@ -26,9 +26,7 @@ public class GeographicLocationSerializer : EncodableDataTypeSerializer
             return null;
         }
 
-        var value = location.Latitude.ToString("0.000000", CultureInfo.InvariantCulture.NumberFormat) + ";"
-            + location.Longitude.ToString("0.000000", CultureInfo.InvariantCulture.NumberFormat);
-        return Encode(location, value);
+        return Encode(location, location.ToString());
     }
 
     public GeographicLocation? Deserialize(string value)

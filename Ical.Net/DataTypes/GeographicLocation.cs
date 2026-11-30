@@ -54,9 +54,25 @@ public class GeographicLocation : EncodableDataType
         Longitude = geo.Longitude;
     }
 
-    public override string ToString() => Latitude.ToString("0.000000", CultureInfo.InvariantCulture)
-        + ";"
-        + Longitude.ToString("0.000000", CultureInfo.InvariantCulture);
+    public override string ToString() => FormatCoordinate(Latitude) + ";" + FormatCoordinate(Longitude);
+
+    private const string CoordinateFormat = "0.000000######";
+    private const decimal CoordinateScale = 1_000_000_000_000m;
+
+    // Extra digits are truncated, never rounded, so a serialized coordinate is always a prefix of the original value.
+    private static string FormatCoordinate(double value)
+    {
+        var roundTrip = value.ToString("R", CultureInfo.InvariantCulture);
+
+        if (decimal.TryParse(roundTrip, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact)
+            && Math.Abs(exact) < CoordinateScale)
+        {
+            exact = decimal.Truncate(exact * CoordinateScale) / CoordinateScale;
+            return exact.ToString(CoordinateFormat, CultureInfo.InvariantCulture);
+        }
+
+        return value.ToString(CoordinateFormat, CultureInfo.InvariantCulture);
+    }
 
     #region Text Parsing
 

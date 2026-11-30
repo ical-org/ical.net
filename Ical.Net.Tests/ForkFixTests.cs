@@ -45,4 +45,28 @@ internal class ForkFixTests
             Assert.That(geo?.Longitude, Is.EqualTo(-122.082932));
         }
     }
+
+    [TestCase(37.386013123456, -122.082932123456, "GEO:37.386013123456;-122.082932123456")]
+    [TestCase(37.1234567890129, -122.9876543210989, "GEO:37.123456789012;-122.987654321098")]
+    [TestCase(37.5, -122.25, "GEO:37.500000;-122.250000")]
+    public void Geo_KeepsTwelveDecimalsTruncated(double latitude, double longitude, string expected)
+    {
+        var cal = new Calendar();
+        cal.Events.Add(new CalendarEvent
+        {
+            Start = new CalDateTime(2024, 1, 4, 10, 0, 0, "UTC"),
+            GeographicLocation = new GeographicLocation(latitude, longitude),
+        });
+
+        Assert.That(GetLine(CalendarSerializer.Serialize(cal), "GEO"), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void Geo_ParsedPrecisionSurvivesRoundTrip()
+    {
+        var cal = Load(WrapInEvent("DTSTART:20240104T100000Z\r\nGEO:37.386013123456;-122.082932123456\r\n"));
+
+        Assert.That(GetLine(CalendarSerializer.Serialize(cal), "GEO"),
+            Is.EqualTo("GEO:37.386013123456;-122.082932123456"));
+    }
 }
