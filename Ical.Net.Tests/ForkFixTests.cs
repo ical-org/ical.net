@@ -69,4 +69,40 @@ internal class ForkFixTests
         Assert.That(GetLine(CalendarSerializer.Serialize(cal), "GEO"),
             Is.EqualTo("GEO:37.386013123456;-122.082932123456"));
     }
+
+    [TestCase("Europe/Dublin")]
+    [TestCase("Europe/Berlin")]
+    [TestCase("Europe/London")]
+    [TestCase("America/New_York")]
+    [TestCase("America/Phoenix")]
+    [TestCase("Australia/Sydney")]
+    [TestCase("Australia/Lord_Howe")]
+    [TestCase("Pacific/Auckland")]
+    public void VTimeZone_OffsetsMatchTzdb(string tzId)
+    {
+        var tzdb = DateTimeZoneProviders.Tzdb[tzId];
+        var generated = VTimeZone.FromDateTimeZone(tzId, new DateTime(2024, 1, 1), false).ToDateTimeZone();
+
+        var start = Instant.FromUtc(2024, 6, 1, 0, 0);
+        var mismatches = Enumerable.Range(0, 365 * 24 * 3)
+            .Select(h => start + NodaTime.Duration.FromHours(h))
+            .Where(i => generated.GetUtcOffset(i) != tzdb.GetUtcOffset(i))
+            .Take(3)
+            .ToList();
+
+        Assert.That(mismatches, Is.Empty);
+    }
+
+    [Test]
+    public void VTimeZone_DublinWinterOffsetIsZero()
+    {
+        var vtz = VTimeZone.FromDateTimeZone("Europe/Dublin", new DateTime(2024, 1, 1), false);
+        var gmt = vtz.TimeZoneInfos.Single(x => x.TimeZoneName == "GMT");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(gmt.OffsetFrom?.Offset, Is.EqualTo(TimeSpan.FromHours(1)));
+            Assert.That(gmt.OffsetTo?.Offset, Is.EqualTo(TimeSpan.Zero));
+        }
+    }
 }

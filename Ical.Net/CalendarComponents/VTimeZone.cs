@@ -194,24 +194,16 @@ public class VTimeZone : CalendarComponent
             delta = new TimeSpan(0, 0, actualPrevious.WallOffset.Seconds - oldestInterval.WallOffset.Seconds);
         }
 
-        var utcOffset = oldestInterval.StandardOffset.ToTimeSpan();
+        // The wall offset is the offset actually observed. The standard offset differs from it
+        // whenever savings are non-zero, including zones with negative savings (e.g. Europe/Dublin).
+        var offsetTo = oldestInterval.WallOffset.ToTimeSpan();
 
-        var timeZoneInfo = new VTimeZoneInfo();
-
-        var isDaylight = oldestInterval.Savings.Ticks > 0;
-
-        if (isDaylight)
+        var timeZoneInfo = new VTimeZoneInfo
         {
-            timeZoneInfo.Name = Components.Daylight;
-            timeZoneInfo.OffsetFrom = new UtcOffset(utcOffset);
-            timeZoneInfo.OffsetTo = new UtcOffset(utcOffset - delta);
-        }
-        else
-        {
-            timeZoneInfo.Name = Components.Standard;
-            timeZoneInfo.OffsetFrom = new UtcOffset(utcOffset + delta);
-            timeZoneInfo.OffsetTo = new UtcOffset(utcOffset);
-        }
+            Name = oldestInterval.Savings.Ticks > 0 ? Components.Daylight : Components.Standard,
+            OffsetFrom = new UtcOffset(offsetTo + delta),
+            OffsetTo = new UtcOffset(offsetTo),
+        };
 
         timeZoneInfo.TimeZoneName = oldestInterval.Name;
 
