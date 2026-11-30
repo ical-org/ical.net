@@ -345,4 +345,13 @@ internal class ForkFixTests
             Assert.That(cal.Events[0].Categories, Is.EqualTo(new[] { "One", "Two" }));
         }
     }
+
+    [TestCase("vCalendar", "vEvent")]
+    [TestCase("VCALENDAR", "vevent")]
+    public void ComponentNames_AreCaseInsensitive(string calendarName, string eventName)
+    {
+        var cal = Load($"BEGIN:{calendarName}\r\nVERSION:2.0\r\nBEGIN:{eventName}\r\nUID:case\r\nDTSTART:20240104T100000Z\r\nEND:{eventName}\r\nEND:{calendarName}\r\n");
+
+        Assert.That(cal.Events.Single().Uid, Is.EqualTo("case"));
+    }
 }
