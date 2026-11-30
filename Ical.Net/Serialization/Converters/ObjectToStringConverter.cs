@@ -12,7 +12,7 @@ namespace Ical.Net.Serialization.Converters;
 internal class ObjectToStringConverter : CalendarPropertyConverter<object>
 {
     public override object? Read(CalendarReader reader, IParameterCollection parameters)
-        => reader.GetTextValue();
+        => reader.GetSingleTextValue();
 
     public override void Write(CalendarWriter writer, object value)
         => writer.WriteValue(value?.ToString() ?? string.Empty);

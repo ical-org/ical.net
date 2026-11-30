@@ -784,6 +784,27 @@ public sealed class CalendarReader
     }
 
     /// <summary>
+    /// Reads the rest of the value as a single TEXT value. A comma that is not escaped is kept as a literal comma,
+    /// because many producers do not escape commas in single-valued properties such as SUMMARY.
+    /// </summary>
+    public string GetSingleTextValue()
+    {
+        if (!TryGetTextValue(out var textValue))
+        {
+            return string.Empty;
+        }
+
+        StringBuilder? joined = null;
+        while (TryGetTextValue(out var next))
+        {
+            joined ??= new StringBuilder(textValue);
+            joined.Append(',').Append(next);
+        }
+
+        return joined?.ToString() ?? textValue;
+    }
+
+    /// <summary>
     /// Reads a single TEXT value from a comma-separated list of TEXT values.
     /// Call multiple times to get all values.
     /// </summary>

@@ -329,4 +329,20 @@ internal class ForkFixTests
             Assert.That(cal.GetOccurrences(DateTimeZone.Utc).Take(50).Count(), Is.EqualTo(3));
         }
     }
+
+    [TestCase("SUMMARY:Every other month, on Monday and Tuesday", "Every other month, on Monday and Tuesday")]
+    [TestCase("SUMMARY:Escaped\\, and plain, commas", "Escaped, and plain, commas")]
+    [TestCase("SUMMARY:Trailing,", "Trailing,")]
+    public void UnescapedCommaInSingleText_IsKept(string line, string expected)
+    {
+        var cal = Load(WrapInEvent($"DTSTART:20240104T100000Z\r\n{line}\r\nLOCATION:Room 1, Building 2\r\nX-CUSTOM:a,b\r\nCATEGORIES:One,Two\r\n"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cal.Events[0].Summary, Is.EqualTo(expected));
+            Assert.That(cal.Events[0].Location, Is.EqualTo("Room 1, Building 2"));
+            Assert.That(cal.Events[0].Properties["X-CUSTOM"]?.Value, Is.EqualTo("a,b"));
+            Assert.That(cal.Events[0].Categories, Is.EqualTo(new[] { "One", "Two" }));
+        }
+    }
 }
