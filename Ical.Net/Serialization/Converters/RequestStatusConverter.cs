@@ -57,7 +57,7 @@ internal class RequestStatusConverter : CalendarPropertyConverter<RequestStatus>
 
         if (!string.IsNullOrEmpty(value.ExtraData))
         {
-            writer.WriteStructuredTextSegment(value.Description);
+            writer.WriteStructuredTextSegment(value.ExtraData);
         }
     }
 }

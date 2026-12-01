@@ -462,6 +462,26 @@ public class DeserializationTests(SerializerVersion serializerVersion)
     }
 
     [Test]
+    public void RequestStatus_RoundTrip_KeepsExtraData()
+    {
+        var original = _serializerSwitch.Deserialize<Calendar>(IcsFiles.RequestStatus1)!;
+        var roundTripped = _serializerSwitch.Deserialize<Calendar>(_serializerSwitch.Serialize(original))!;
+
+        var expected = original.Events.First().RequestStatuses;
+        var actual = roundTripped.Events.First().RequestStatuses;
+        Assert.That(actual, Has.Count.EqualTo(expected.Count));
+        for (var i = 0; i < expected.Count; i++)
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(actual[i].StatusCode, Is.EqualTo(expected[i].StatusCode));
+                Assert.That(actual[i].Description, Is.EqualTo(expected[i].Description));
+                Assert.That(actual[i].ExtraData, Is.EqualTo(expected[i].ExtraData));
+            }
+        }
+    }
+
+    [Test]
     public void Transparency2()
     {
         var iCal = _serializerSwitch.Deserialize<Calendar>(IcsFiles.Transparency2)!;
