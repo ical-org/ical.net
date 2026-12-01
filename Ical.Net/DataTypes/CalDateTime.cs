@@ -459,52 +459,50 @@ public sealed class CalDateTime : IFormattable, IEquatable<CalDateTime>
 #endif
         out CalDateTime? result)
     {
-        if (basicIsoString is not null)
+        result = null;
+
+        // Each pattern only matches one length
+        switch (basicIsoString?.Length)
         {
-            // Each pattern only matches one length, so skip parses that would fail
-            var instantResult = basicIsoString.Length == 16 ? instantPattern.Parse(basicIsoString) : null;
-            if (instantResult is { Success: true })
-            {
+            case 16:
+                var instantResult = instantPattern.Parse(basicIsoString);
+                if (!instantResult.Success)
+                {
+                    return false;
+                }
+
                 var utcValue = instantResult.Value.InUtc();
                 if (utcValue.Year < 1)
                 {
-                    result = null;
                     return false;
                 }
 
                 result = FromZonedDateTime(utcValue);
                 return true;
-            }
 
-            var localDateTimeResult = basicIsoString.Length == 15 ? localDateTimePattern.Parse(basicIsoString) : null;
-            if (localDateTimeResult is { Success: true })
-            {
-                if (localDateTimeResult.Value.Year < 1)
+            case 15:
+                var localDateTimeResult = localDateTimePattern.Parse(basicIsoString);
+                if (!localDateTimeResult.Success || localDateTimeResult.Value.Year < 1)
                 {
-                    result = null;
                     return false;
                 }
 
                 result = new CalDateTime(localDateTimeResult.Value, tzId);
                 return true;
-            }
 
-            var localDateResult = basicIsoString.Length == 8 ? localDatePattern.Parse(basicIsoString) : null;
-            if (localDateResult is { Success: true })
-            {
-                if (localDateResult.Value.Year < 1)
+            case 8:
+                var localDateResult = localDatePattern.Parse(basicIsoString);
+                if (!localDateResult.Success || localDateResult.Value.Year < 1)
                 {
-                    result = null;
                     return false;
                 }
 
                 result = new CalDateTime(localDateResult.Value);
                 return true;
-            }
-        }
 
-        result = null;
-        return false;
+            default:
+                return false;
+        }
     }
 
     public static CalDateTime Parse(string? basicIsoString, string? tzId)

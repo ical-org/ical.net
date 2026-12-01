@@ -4,7 +4,6 @@
 //
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
@@ -77,44 +76,56 @@ public class StatusCode : EncodableDataType
     {
         statusCode = null;
 
-        // Find the first digit, then any following ".digits" parts
-        var start = 0;
-        while (start < value.Length && !char.IsDigit(value[start]))
-        {
-            start++;
-        }
-
-        if (start == value.Length)
-        {
-            return false;
-        }
-
-        var parts = new List<int>();
-        var end = start + 1;
+        // statcode = 1*DIGIT 1*2("." 1*DIGIT)
+        var parts = new int[3];
+        var count = 0;
+        var pos = 0;
 
         while (true)
         {
-            if (!int.TryParse(value.Substring(start, end - start), NumberStyles.None, CultureInfo.InvariantCulture, out var part))
+            var start = pos;
+            while (pos < value.Length && char.IsAsciiDigit(value[pos]))
+            {
+                pos++;
+            }
+
+            if (pos == start || count == parts.Length || !int.TryParse(
+#if NET
+                    value.AsSpan(start, pos - start),
+#else
+                    value.Substring(start, pos - start),
+#endif
+                    NumberStyles.None, CultureInfo.InvariantCulture, out parts[count]))
             {
                 return false;
             }
 
-            parts.Add(part);
+            count++;
 
-            if (end + 1 >= value.Length || value[end] != '.' || !char.IsDigit(value[end + 1]))
+            if (pos == value.Length)
             {
                 break;
             }
 
-            start = end + 1;
-            end = start;
-            while (end < value.Length && char.IsDigit(value[end]))
+            if (value[pos] != '.')
             {
-                end++;
+                return false;
             }
+
+            pos++;
         }
 
-        statusCode = new StatusCode(parts.ToArray());
+        if (count < 2)
+        {
+            return false;
+        }
+
+        if (count < parts.Length)
+        {
+            System.Array.Resize(ref parts, count);
+        }
+
+        statusCode = new StatusCode(parts);
         return true;
     }
 

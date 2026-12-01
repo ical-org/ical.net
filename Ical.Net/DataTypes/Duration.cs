@@ -6,6 +6,7 @@
 using System;
 using System.Globalization;
 using Ical.Net.Serialization.DataTypes;
+using Ical.Net.Utility;
 
 namespace Ical.Net.DataTypes;
 
@@ -273,6 +274,9 @@ public struct Duration
         int? minutes = null;
         int? seconds = null;
 
+        // Every part is read even after one is invalid. Stopping early would leave
+        // pos short of the end, turning an Invalid result (exception) into NoMatch (null).
+
         // Weeks cannot be combined with other values
         var weeks = ReadPart(text, ref pos, 'W', ref invalid);
         if (weeks is null)
@@ -327,7 +331,7 @@ public struct Duration
         for (var i = pos; i < end && !invalid; i++)
         {
             // Other Unicode digits match char.IsDigit but are not valid numbers
-            if (text[i] > '9')
+            if (!char.IsAsciiDigit(text[i]))
             {
                 invalid = true;
                 break;
