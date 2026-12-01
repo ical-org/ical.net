@@ -330,6 +330,32 @@ internal class ForkFixTests
         }
     }
 
+    [Test]
+    public void ExceptionDates_AddRangeAsOwnLinesSkipsExistingDates()
+    {
+        var cal = Load(WrapInEvent("DTSTART:20240101T090000Z\r\nDURATION:PT1H\r\nRRULE:FREQ=DAILY;COUNT=5\r\nEXDATE:20240102T090000Z\r\n"));
+
+        cal.Events[0].ExceptionDates.AddRangeAsOwnLines([
+            new CalDateTime(2024, 1, 2, 9, 0, 0, "UTC"),
+            new CalDateTime(2024, 1, 4, 9, 0, 0, "UTC"),
+            new CalDateTime(2024, 1, 4, 9, 0, 0, "UTC")
+        ]);
+
+        var lines = CalendarSerializer.Serialize(cal).Split(["\r\n"], StringSplitOptions.None).Where(l => l.StartsWith("EXDATE", StringComparison.Ordinal)).ToList();
+        Assert.That(lines, Is.EqualTo(new[] { "EXDATE:20240102T090000Z", "EXDATE:20240104T090000Z" }));
+    }
+
+    [Test, CancelAfter(5000)]
+    public void ExceptionDates_AddRangeAsOwnLinesIsLinear()
+    {
+        var cal = Load(WrapInEvent("DTSTART:20240101T090000Z\r\nDURATION:PT1H\r\nRRULE:FREQ=DAILY\r\n"));
+        var dates = Enumerable.Range(0, 40_000).Select(i => CalDateTime.FromDateTime(new DateTime(2024, 1, 1, 9, 0, 0, DateTimeKind.Utc).AddDays(i))).ToList();
+
+        cal.Events[0].ExceptionDates.AddRangeAsOwnLines(dates);
+
+        Assert.That(cal.Events[0].ExceptionDates.GetAllDates().Count(), Is.EqualTo(40_000));
+    }
+
     [TestCase("SUMMARY:Every other month, on Monday and Tuesday", "Every other month, on Monday and Tuesday")]
     [TestCase("SUMMARY:Escaped\\, and plain, commas", "Escaped, and plain, commas")]
     [TestCase("SUMMARY:Trailing,", "Trailing,")]
