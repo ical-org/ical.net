@@ -19,6 +19,8 @@ public class TodoEvaluator : RecurringEvaluator
 
     protected override IDateTimeZoneProvider TimeZoneProvider => Todo.CalendarTimeZoneProvider;
 
+    protected override bool HasNominalDuration => Todo.Duration is { HasDate: true };
+
     protected override EvaluationPeriod EvaluateRDate(DataTypes.Period rdate, DateTimeZone referenceTimeZone)
     {
         var start = rdate.StartTime.ToZonedOrDefault(referenceTimeZone, TimeZoneProvider);

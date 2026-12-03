@@ -68,6 +68,11 @@ public abstract class RecurringEvaluator : IEvaluator
 
     protected abstract IDateTimeZoneProvider TimeZoneProvider { get; }
 
+    /// <summary>
+    /// Whether the length of an occurrence includes days or weeks, so it can change with the time zone offset.
+    /// </summary>
+    protected virtual bool HasNominalDuration => true;
+
     public virtual IEnumerable<EvaluationPeriod> Evaluate(
         CalDateTime referenceDate,
         ZonedDateTime periodStart,
@@ -159,6 +164,16 @@ public abstract class RecurringEvaluator : IEvaluator
         }
 
         var length = GetEnd(reference).ToInstant() - reference.ToInstant();
+
+        if (length == NodaTime.Duration.Zero)
+        {
+            return periodStart;
+        }
+
+        if (!HasNominalDuration)
+        {
+            return periodStart.Value - length;
+        }
 
         // Nominal durations (days/weeks) can be longer across an offset change (e.g. daylight saving).
         // Offset change must be within the difference between its extreme offsets.

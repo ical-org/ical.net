@@ -24,6 +24,10 @@ public class EventEvaluator : RecurringEvaluator
 
     protected override IDateTimeZoneProvider TimeZoneProvider => CalendarEvent.CalendarTimeZoneProvider;
 
+    protected override bool HasNominalDuration => CalendarEvent.Duration is { } duration
+        ? duration.HasDate
+        : CalendarEvent.DtStart is { HasTime: false } && CalendarEvent.DtEnd is null or { HasTime: false };
+
     protected override EvaluationPeriod EvaluateRDate(DataTypes.Period rdate, DateTimeZone referenceTimeZone)
     {
         var start = rdate.StartTime
