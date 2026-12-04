@@ -87,7 +87,7 @@ internal abstract class RecurringEvaluator : IEvaluator
         // is undefined. It seems to be good practice not to return the referenceDate in this case.
         var rruleOccurrences = Recurrable.RecurrenceRule is null
             ? [zonedReference]
-            : EvaluateRRule(referenceDate, zonedReference.Zone, periodStart, options);
+            : EvaluateRRule(referenceDate, zonedReference.Zone, GetEarliestOverlappingStart(zonedReference, periodStart), options);
 
         var periods = rruleOccurrences
             .Select(start => new EvaluationPeriod(start, GetEnd(start)));
@@ -146,5 +146,25 @@ internal abstract class RecurringEvaluator : IEvaluator
             .HandleEvaluationExceptions();
 
         return periods;
+    }
+
+    /// <summary>
+    /// Gets the earliest start of an occurrence that can still be running at <paramref name="periodStart"/>.
+    /// </summary>
+    private Instant? GetEarliestOverlappingStart(ZonedDateTime reference, Instant? periodStart)
+    {
+        if (periodStart is null)
+        {
+            return null;
+        }
+
+        var length = GetEnd(reference).ToInstant() - reference.ToInstant();
+
+        // Nominal durations (days/weeks) can be longer across an offset change (e.g. daylight saving).
+        // Offset change must be within the difference between its extreme offsets.
+        var zone = reference.Zone;
+        var maxOffsetChange = NodaTime.Duration.FromSeconds(zone.MaxOffset.Seconds - zone.MinOffset.Seconds);
+
+        return periodStart.Value - length - maxOffsetChange;
     }
 }
