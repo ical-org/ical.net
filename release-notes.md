@@ -8,7 +8,13 @@ A listing of what each [Nuget package](https://www.nuget.org/packages/Ical.Net) 
 
 ## v6
 
-### 6.0.0-pre.3 — Pre-release (2026-11-26)
+### 6.0.0-pre.3 — Pre-release (2026-12-07)
+
+#### Breaking Changes
+
+- Reduce public API surface ([#1039](https://github.com/ical-org/ical.net/pull/1039)):
+  - `Occurrence` is now `sealed`, its constructors are internal, and `Period` is internal. Use `Start` and `End` instead.
+  - Evaluators (`EventEvaluator`, `TodoEvaluator`, `TimeZoneInfoEvaluator`, `RecurringEvaluator`), collection and parameter proxies, and `MultiLinkedList` are internal. `IMultiLinkedList` was removed.
 
 #### Fixes
 
@@ -20,12 +26,15 @@ A listing of what each [Nuget package](https://www.nuget.org/packages/Ical.Net) 
 - Skip empty alarm sets and merge pre-sorted alarm fire times in the alarm queue ([#1029](https://github.com/ical-org/ical.net/pull/1029))
 - Preserve ordering for end-related alarms when a later occurrence ends earlier ([#1029](https://github.com/ical-org/ical.net/pull/1029))
 - Fix index-based access to grouped lists across groups ([#1030](https://github.com/ical-org/ical.net/pull/1030))
+- Remove duplicate occurrences that are not adjacent in `GetOccurrences` ([#1035](https://github.com/ical-org/ical.net/pull/1035))
+- Write `REQUEST-STATUS` extra data instead of repeating the description ([#1042](https://github.com/ical-org/ical.net/pull/1042))
 
 #### Enhancements
 
 - Set NodaTime 3.1.0 as the minimum supported version ([#1025](https://github.com/ical-org/ical.net/pull/1025))
 - Reduce allocations when formatting `CalDateTime` values ([#1021](https://github.com/ical-org/ical.net/pull/1021))
 - Reduce allocations in duration, period, UTC offset, and parameter serializers ([#1026](https://github.com/ical-org/ical.net/pull/1026))
+- Add `SerializeAsync` with a flush threshold, fixing [#998](https://github.com/ical-org/ical.net/issues/998) ([#1028](https://github.com/ical-org/ical.net/pull/1028))
 
 ### 6.0.0-pre.2 — Pre-release (2026-10-31)
 
