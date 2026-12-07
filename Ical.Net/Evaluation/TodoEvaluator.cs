@@ -19,7 +19,7 @@ public class TodoEvaluator : RecurringEvaluator
 
     protected override IDateTimeZoneProvider TimeZoneProvider => Todo.CalendarTimeZoneProvider;
 
-    protected override bool HasNominalDuration => Todo.Duration is { HasDate: true };
+    protected override NodaTime.Period? NominalDuration => Todo.Duration?.GetNominalPart();
 
     protected override EvaluationPeriod EvaluateRDate(DataTypes.Period rdate, DateTimeZone referenceTimeZone)
     {

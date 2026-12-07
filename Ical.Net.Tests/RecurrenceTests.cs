@@ -5060,4 +5060,73 @@ END:VCALENDAR";
             Instant.FromUtc(2025, 10, 25, 9, 0),
         }));
     }
+
+    [Test]
+    public void OccurrencesStillRunningAtPeriodStartAreIncludedWhenLengthInMonthsVaries()
+    {
+        // DTEND is one month after DTSTART: the first occurrence lasts 28 days, the one starting March 1 lasts 31.
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2025, 2, 1),
+            End = new CalDateTime(2025, 3, 1),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Daily),
+        };
+
+        var result = evt.GetOccurrences(DateTimeZone.Utc, Instant.FromUtc(2025, 3, 31, 12, 0))
+            .Take(3)
+            .Select(x => x.Start.Date)
+            .ToList();
+
+        Assert.That(result, Is.EqualTo(new[]
+        {
+            new LocalDate(2025, 3, 1),
+            new LocalDate(2025, 3, 2),
+            new LocalDate(2025, 3, 3),
+        }));
+    }
+
+    [Test]
+    public void OccurrencesStillRunningAtPeriodStartAreIncludedWithExactDuration()
+    {
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2025, 1, 1, 9, 0, 0, CalDateTime.UtcTzId),
+            Duration = Duration.FromHours(2),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Minutely, 30),
+        };
+
+        var result = evt.GetOccurrences(DateTimeZone.Utc, Instant.FromUtc(2025, 1, 2, 10, 15))
+            .Take(2)
+            .Select(x => x.Start.ToInstant())
+            .ToList();
+
+        Assert.That(result, Is.EqualTo(new[]
+        {
+            Instant.FromUtc(2025, 1, 2, 8, 30),
+            Instant.FromUtc(2025, 1, 2, 9, 0),
+        }));
+    }
+
+    [Test]
+    public void TodoOccurrencesStillRunningAtPeriodStartAreIncluded()
+    {
+        var todo = new Todo
+        {
+            Start = new CalDateTime(2025, 1, 1, 9, 0, 0, CalDateTime.UtcTzId),
+            Duration = Duration.FromDays(3),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Daily),
+        };
+
+        var result = todo.GetOccurrences(DateTimeZone.Utc, Instant.FromUtc(2025, 1, 10, 12, 0))
+            .Take(3)
+            .Select(x => x.Start.ToInstant())
+            .ToList();
+
+        Assert.That(result, Is.EqualTo(new[]
+        {
+            Instant.FromUtc(2025, 1, 8, 9, 0),
+            Instant.FromUtc(2025, 1, 9, 9, 0),
+            Instant.FromUtc(2025, 1, 10, 9, 0),
+        }));
+    }
 }

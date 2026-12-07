@@ -69,9 +69,10 @@ public abstract class RecurringEvaluator : IEvaluator
     protected abstract IDateTimeZoneProvider TimeZoneProvider { get; }
 
     /// <summary>
-    /// Whether the length of an occurrence includes days or weeks, so it can change with the time zone offset.
+    /// The nominal part (years, months, weeks, days) of an occurrence's length, or null if the length is exact.
+    /// Unlike an exact length, it can differ between occurrences.
     /// </summary>
-    protected virtual bool HasNominalDuration => true;
+    protected virtual NodaTime.Period? NominalDuration => null;
 
     public virtual IEnumerable<EvaluationPeriod> Evaluate(
         CalDateTime referenceDate,
@@ -170,16 +171,19 @@ public abstract class RecurringEvaluator : IEvaluator
             return periodStart;
         }
 
-        if (!HasNominalDuration)
+        if (NominalDuration is not { } nominal || nominal.Equals(NodaTime.Period.Zero))
         {
             return periodStart.Value - length;
         }
 
-        // Nominal durations (days/weeks) can be longer across an offset change (e.g. daylight saving).
-        // Offset change must be within the difference between its extreme offsets.
+        // The nominal part can be longer for other occurrences than for the reference: a month has up to 31 days,
+        // a year up to 366, and days can be longer across an offset change (e.g. daylight saving).
+        // An offset change is within the difference between the zone's extreme offsets.
+        var maxNominal = NodaTime.Duration.FromDays((nominal.Years * 366) + (nominal.Months * 31) + (nominal.Weeks * 7) + nominal.Days);
+        var referenceNominal = reference.LocalDateTime.Plus(nominal).InZoneRelativeTo(reference).ToInstant() - reference.ToInstant();
         var zone = reference.Zone;
         var maxOffsetChange = NodaTime.Duration.FromSeconds(zone.MaxOffset.Seconds - zone.MinOffset.Seconds);
 
-        return periodStart.Value - length - maxOffsetChange;
+        return periodStart.Value - length - (maxNominal - referenceNominal) - maxOffsetChange;
     }
 }

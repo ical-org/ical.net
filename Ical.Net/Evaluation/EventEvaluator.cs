@@ -24,9 +24,28 @@ public class EventEvaluator : RecurringEvaluator
 
     protected override IDateTimeZoneProvider TimeZoneProvider => CalendarEvent.CalendarTimeZoneProvider;
 
-    protected override bool HasNominalDuration => CalendarEvent.Duration is { } duration
-        ? duration.HasDate
-        : CalendarEvent.DtStart is { HasTime: false } && CalendarEvent.DtEnd is null or { HasTime: false };
+    protected override Period? NominalDuration
+    {
+        get
+        {
+            if (CalendarEvent.Duration is { } duration)
+            {
+                return duration.GetNominalPart();
+            }
+
+            if (CalendarEvent.DtStart is not { HasTime: false } dtStart)
+            {
+                return null;
+            }
+
+            return CalendarEvent.DtEnd switch
+            {
+                null => Period.FromDays(1),
+                { HasTime: false } dtEnd => dtEnd.Date.Minus(dtStart.Date),
+                _ => null,
+            };
+        }
+    }
 
     protected override EvaluationPeriod EvaluateRDate(DataTypes.Period rdate, DateTimeZone referenceTimeZone)
     {
