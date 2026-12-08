@@ -15,9 +15,12 @@ on:
           - v5
           - v6
 
+permissions:
+  contents: read
+
 jobs:
-  tests:
-    runs-on: ubuntu-22.04  # ubuntu-24.04 does not include mono needed for net4x tests
+  resolve:
+    runs-on: ubuntu-26.04
     outputs:
       VERSION: ${{ steps.resolve.outputs.VERSION }}
       TAG_NAME: ${{ steps.resolve.outputs.TAG_NAME }}
@@ -35,6 +38,28 @@ jobs:
         # no need for chmod when using bash to run the resolver script
         bash .github/workflows/PublishResolveVersion.sh "${{ github.event.inputs.major_version }}"
 
+  tests:
+    needs: resolve
+    # net48 tests are skipped during publishing, as they run before 
+    # (net48 needs Mono on Linux, which is no longer supported)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-26.04
+            framework: net8.0
+          - os: ubuntu-26.04
+            framework: net10.0
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+    - name: Checkout the resolved tag (detached)
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+        ref: ${{ needs.resolve.outputs.TAG_NAME }}
+
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
       with:
@@ -44,30 +69,27 @@ jobs:
           6.0.x
           3.1.x
 
-    - name: Checkout the resolved tag (detached)
-      uses: actions/checkout@v7
-      with:
-        fetch-depth: 0
-        ref: ${{ steps.resolve.outputs.TAG_NAME }}
-
     - name: Restore dependencies
       run: dotnet restore
 
     - name: Build
-      run: dotnet build --no-restore --configuration Release -p:nowarn=1591
+      run: dotnet build --configuration Release -p:nowarn=1591
 
     - name: Test
-      run: dotnet test --no-build --configuration Release --verbosity normal
+      run: dotnet test ./Ical.Net.Tests/Ical.Net.Tests.csproj --no-build --configuration Release --verbosity normal --framework ${{ matrix.framework }}
 
   publish:
-    needs: tests
-    runs-on: ubuntu-24.04
+    needs: [resolve, tests]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write  # required for NuGet trusted publishing (OIDC)
     steps:
     - name: Checkout the same tag
       uses: actions/checkout@v7
       with:
         fetch-depth: 0
-        ref: ${{ needs.tests.outputs.TAG_NAME }}
+        ref: ${{ needs.resolve.outputs.TAG_NAME }}
 
     - name: Set Git config for line endings
       run: git config --global core.autocrlf true
@@ -80,8 +102,8 @@ jobs:
 
     - name: Use verified version
       run: |
-        echo "Using version: ${{ needs.tests.outputs.VERSION }}"
-        echo "VERSION=${{ needs.tests.outputs.VERSION }}" >> $GITHUB_ENV
+        echo "Using version: ${{ needs.resolve.outputs.VERSION }}"
+        echo "VERSION=${{ needs.resolve.outputs.VERSION }}" >> $GITHUB_ENV
 
     - name: Set version variables
       run: |
@@ -117,11 +139,18 @@ jobs:
           Ical.Net/bin/Release/**/*.nupkg
           Ical.Net/bin/Release/**/*.snupkg
 
+    - name: NuGet login (OIDC)
+      id: login
+      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+      with:
+        user: ${{ secrets.NUGET_USER }}
+
     - name: Push package to NuGet
       env:
-        NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        NUGET_TEMP_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
       run: |
         dotnet nuget push "Ical.Net/bin/Release/Ical.Net.${{env.VERSION}}.nupkg" \
-          --api-key "$NUGET_API_KEY" \
+          --api-key "$NUGET_TEMP_API_KEY" \
           --source https://api.nuget.org/v3/index.json \
           --skip-duplicate
+
