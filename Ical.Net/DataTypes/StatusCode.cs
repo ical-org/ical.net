@@ -7,7 +7,6 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using Ical.Net.Utility;
 
 namespace Ical.Net.DataTypes;
@@ -68,8 +67,6 @@ public class StatusCode : EncodableDataType
         statusCode.Parts.CopyTo(Parts, 0);
     }
 
-    internal static readonly Regex StatusCodeRegex = new Regex(@"\d(\.\d+)*", RegexOptions.Compiled | RegexOptions.CultureInvariant, RegexDefaults.Timeout);
-
     public static bool TryParse(
         string value,
 #if NET
@@ -77,26 +74,58 @@ public class StatusCode : EncodableDataType
 #endif
         out StatusCode? statusCode)
     {
-        var match = StatusCodeRegex.Match(value);
-        if (!match.Success)
+        statusCode = null;
+
+        // statcode = 1*DIGIT 1*2("." 1*DIGIT)
+        var parts = new int[3];
+        var count = 0;
+        var pos = 0;
+
+        while (true)
         {
-            statusCode = null;
+            var start = pos;
+            while (pos < value.Length && char.IsAsciiDigit(value[pos]))
+            {
+                pos++;
+            }
+
+            if (pos == start || count == parts.Length || !int.TryParse(
+#if NET
+                    value.AsSpan(start, pos - start),
+#else
+                    value.Substring(start, pos - start),
+#endif
+                    NumberStyles.None, CultureInfo.InvariantCulture, out parts[count]))
+            {
+                return false;
+            }
+
+            count++;
+
+            if (pos == value.Length)
+            {
+                break;
+            }
+
+            if (value[pos] != '.')
+            {
+                return false;
+            }
+
+            pos++;
+        }
+
+        if (count < 2)
+        {
             return false;
         }
 
-        var parts = match.Value.Split('.');
-        var intParts = new int[parts.Length];
-        for (var i = 0; i < parts.Length; i++)
+        if (count < parts.Length)
         {
-            if (!int.TryParse(parts[i], out var num))
-            {
-                statusCode = null;
-                return false;
-            }
-            intParts[i] = num;
+            System.Array.Resize(ref parts, count);
         }
 
-        statusCode = new StatusCode(intParts);
+        statusCode = new StatusCode(parts);
         return true;
     }
 
