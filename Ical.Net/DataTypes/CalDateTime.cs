@@ -31,7 +31,7 @@ public sealed class CalDateTime : IFormattable, IEquatable<CalDateTime>
 
 
     /// <summary>
-    /// The time zone ID for Universal Coordinated Time (UTC).
+    /// The time zone ID for Coordinated Universal Time (UTC).
     /// </summary>
     public const string UtcTzId = "UTC";
 
@@ -161,7 +161,7 @@ public sealed class CalDateTime : IFormattable, IEquatable<CalDateTime>
         if (dt.IsUtc && tzId != null && !string.Equals(tzId, UtcTzId, StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException(
-                $"The value '{value}' represents UTC date/time, but the specified timezone '{tzId}' is not '{UtcTzId}'.",
+                $"The value '{value}' represents UTC date/time, but the specified time zone '{tzId}' is not '{UtcTzId}'.",
                 nameof(tzId));
         }
     }
@@ -313,7 +313,7 @@ public sealed class CalDateTime : IFormattable, IEquatable<CalDateTime>
     /// Converts a <see cref="DateTime"/> of any kind to a <see cref="CalDateTime"/> representing a DATE value.
     /// </summary>
     /// <param name="value">The value to copy the local date from.</param>
-    /// <returns>A new <see cref="CalDateTime"/> with same date as the specified <see cref="DateTime"/>.</returns>
+    /// <returns>A new <see cref="CalDateTime"/> with the same date as the specified <see cref="DateTime"/>.</returns>
     public static CalDateTime FromDateTimeDate(DateTime value) => new(LocalDate.FromDateTime(value));
 
     /// <summary>
@@ -329,7 +329,7 @@ public sealed class CalDateTime : IFormattable, IEquatable<CalDateTime>
     /// <para/>
     /// DATE values will default to <see cref="LocalTime.Midnight"/>.
     /// </summary>
-    /// <returns>A local date time with the same date and time (or midnight) as this value.</returns>
+    /// <returns>A local date and time with the same date and time (or midnight) as this value.</returns>
     public LocalDateTime ToLocalDateTime()
         => _localDate.At(_localTime ?? LocalTime.Midnight);
 
@@ -350,7 +350,7 @@ public sealed class CalDateTime : IFormattable, IEquatable<CalDateTime>
     /// Values without a time zone will throw an <see cref="InvalidOperationException"/>.
     /// Use <see cref="ToZonedOrDefault(DateTimeZone)"/> to handle floating values.
     /// <para/>
-    /// Ambiguous local time will return the earlier time and skipped local time will be shifted foward.
+    /// Ambiguous local time will return the earlier time and skipped local time will be shifted forward.
     /// </summary>
     /// <returns>A zoned date time representing this value as close as possible.</returns>
     /// <exception cref="InvalidOperationException">Time zone is null</exception>
@@ -370,7 +370,7 @@ public sealed class CalDateTime : IFormattable, IEquatable<CalDateTime>
     /// DATE values will default to <see cref="LocalTime.Midnight"/>.
     /// <para/>
     /// Values without a time zone will be treated as being in the specified time zone.
-    /// Ambiguous local time will return the earlier time and skipped local time will be shifted foward.
+    /// Ambiguous local time will return the earlier time and skipped local time will be shifted forward.
     /// </summary>
     /// <param name="defaultZone">The time zone to use if this value has no time zone.</param>
     /// <returns>A zoned date time representing this value in its own time zone or the specified time zone.</returns>
