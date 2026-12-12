@@ -37,14 +37,19 @@ internal abstract class RecurringEvaluator : IEvaluator
         return ruleEvaluator.Evaluate();
     }
 
-    protected abstract EvaluationPeriod EvaluateRDate(DataTypes.Period rdate, DateTimeZone referenceTimeZone);
+    protected abstract EvaluationPeriod EvaluateRDate(
+        DataTypes.Period rdate,
+        DateTimeZone referenceTimeZone,
+        OccurrenceDurationCalculator durationCalculator);
 
     /// <summary> Evaluates the RDate component. </summary>
-    protected SortedSet<EvaluationPeriod> EvaluateRDate(DateTimeZone referenceTimeZone)
+    protected SortedSet<EvaluationPeriod> EvaluateRDate(
+        DateTimeZone referenceTimeZone,
+        OccurrenceDurationCalculator durationCalculator)
     {
         var result = Recurrable.RecurrenceDates
             .GetAllPeriodsByKind(PeriodKind.Period, PeriodKind.DateOnly, PeriodKind.DateTime)
-            .Select(x => EvaluateRDate(x, referenceTimeZone))
+            .Select(x => EvaluateRDate(x, referenceTimeZone, durationCalculator))
             // Convert overflow exceptions to expected ones.
             .HandleEvaluationExceptions();
 
@@ -59,20 +64,12 @@ internal abstract class RecurringEvaluator : IEvaluator
         => Recurrable.ExceptionDates.GetAllPeriodsByKind(periodKinds);
 
     /// <summary>
-    /// Determines the end of an occurrence given the start.
-    /// This usually depends on the original reccurring source.
+    /// Get the duration calculator for the event in the specified time zone.
     /// </summary>
-    /// <param name="start">Start of an occurrence</param>
-    /// <returns>End of an occurrence</returns>
-    protected abstract ZonedDateTime GetEnd(ZonedDateTime start);
+    /// <param name="evaluationTimeZone">The time zone to calculate duration in for floating values.</param>
+    protected abstract OccurrenceDurationCalculator GetDurationCalculator(DateTimeZone evaluationTimeZone);
 
     protected abstract IDateTimeZoneProvider TimeZoneProvider { get; }
-
-    /// <summary>
-    /// The nominal part (years, months, weeks, days) of an occurrence's length, or null if the length is exact.
-    /// Unlike an exact length, it can differ between occurrences.
-    /// </summary>
-    protected virtual NodaTime.Period? NominalDuration => null;
 
     public virtual IEnumerable<EvaluationPeriod> Evaluate(
         CalDateTime referenceDate,
@@ -88,20 +85,30 @@ internal abstract class RecurringEvaluator : IEvaluator
         // Evaluate recurrence in the reference zone
         var zonedReference = referenceDate.ToZonedOrDefault(timeZone, TimeZoneProvider);
 
+        var durationCalculator = GetDurationCalculator(zonedReference.Zone);
+
         // Only add referenceDate if there is no RecurrenceRule. This is in line
         // with RFC 5545 which requires DTSTART to match any RRULE. If it doesn't, the behaviour
         // is undefined. It seems to be good practice not to return the referenceDate in this case.
-        var rruleOccurrences = Recurrable.RecurrenceRule is null
-            ? [zonedReference]
-            : EvaluateRRule(referenceDate, zonedReference.Zone, GetEarliestOverlappingStart(zonedReference, periodStart), options);
+        IEnumerable<ZonedDateTime> rruleOccurrences;
+        if (Recurrable.RecurrenceRule is null)
+        {
+            rruleOccurrences = [zonedReference];
+        }
+        else
+        {
+            // Get the earliest start of an occurrence that can still be running at periodStart
+            var earliestOverlappingStart = periodStart - durationCalculator.GetMaxDuration(zonedReference.Zone);
+            rruleOccurrences = EvaluateRRule(referenceDate, zonedReference.Zone, earliestOverlappingStart, options);
+        }
 
         var periods = rruleOccurrences
-            .Select(start => new EvaluationPeriod(start, GetEnd(start)));
+            .Select(start => new EvaluationPeriod(start, durationCalculator.GetEnd(start)));
 
         // Merge with recurrence dates if there are any
         if (!Recurrable.RecurrenceDates.IsEmpty())
         {
-            var rdateOccurrences = EvaluateRDate(zonedReference.Zone);
+            var rdateOccurrences = EvaluateRDate(zonedReference.Zone, durationCalculator);
 
             periods = periods
                 .OrderedMerge(rdateOccurrences)
@@ -152,38 +159,5 @@ internal abstract class RecurringEvaluator : IEvaluator
             .HandleEvaluationExceptions();
 
         return periods;
-    }
-
-    /// <summary>
-    /// Gets the earliest start of an occurrence that can still be running at <paramref name="periodStart"/>.
-    /// </summary>
-    private Instant? GetEarliestOverlappingStart(ZonedDateTime reference, Instant? periodStart)
-    {
-        if (periodStart is null)
-        {
-            return null;
-        }
-
-        var length = GetEnd(reference).ToInstant() - reference.ToInstant();
-
-        if (length == NodaTime.Duration.Zero)
-        {
-            return periodStart;
-        }
-
-        if (NominalDuration is not { } nominal || nominal.Equals(NodaTime.Period.Zero))
-        {
-            return periodStart.Value - length;
-        }
-
-        // The nominal part can be longer for other occurrences than for the reference: a month has up to 31 days,
-        // a year up to 366, and days can be longer across an offset change (e.g. daylight saving).
-        // An offset change is within the difference between the zone's extreme offsets.
-        var maxNominal = NodaTime.Duration.FromDays((nominal.Years * 366) + (nominal.Months * 31) + (nominal.Weeks * 7) + nominal.Days);
-        var referenceNominal = reference.LocalDateTime.Plus(nominal).InZoneRelativeTo(reference).ToInstant() - reference.ToInstant();
-        var zone = reference.Zone;
-        var maxOffsetChange = NodaTime.Duration.FromSeconds(zone.MaxOffset.Seconds - zone.MinOffset.Seconds);
-
-        return periodStart.Value - length - (maxNominal - referenceNominal) - maxOffsetChange;
     }
 }
