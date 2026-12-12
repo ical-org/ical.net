@@ -4988,4 +4988,145 @@ END:VCALENDAR";
             return evt.GetOccurrences(DateTimeZone.Utc).Select(x => x.Start).ToList();
         }
     }
+
+    [Test]
+    public void OccurrencesStillRunningAtPeriodStartAreIncluded()
+    {
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2025, 1, 1, 9, 0, 0, CalDateTime.UtcTzId),
+            Duration = Duration.FromDays(3),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Daily),
+        };
+
+        var result = evt.GetOccurrences(DateTimeZone.Utc, Instant.FromUtc(2025, 1, 10, 12, 0))
+            .Take(3)
+            .Select(x => x.Start.ToInstant())
+            .ToList();
+
+        Assert.That(result, Is.EqualTo(new[]
+        {
+            Instant.FromUtc(2025, 1, 8, 9, 0),
+            Instant.FromUtc(2025, 1, 9, 9, 0),
+            Instant.FromUtc(2025, 1, 10, 9, 0),
+        }));
+    }
+
+    [Test]
+    public void OccurrencesStillRunningAtPeriodStartAreIncludedWithDtEnd()
+    {
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2025, 1, 6, 9, 0, 0, "Europe/Vienna"),
+            End = new CalDateTime(2025, 1, 15, 17, 0, 0, "Europe/Vienna"),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Weekly),
+        };
+
+        var tz = DateTimeZoneProviders.Tzdb["Europe/Vienna"];
+        var result = evt.GetOccurrences(tz, Instant.FromUtc(2025, 1, 21, 0, 0))
+            .Take(2)
+            .Select(x => x.Start.LocalDateTime)
+            .ToList();
+
+        Assert.That(result, Is.EqualTo(new[]
+        {
+            new LocalDateTime(2025, 1, 13, 9, 0),
+            new LocalDateTime(2025, 1, 20, 9, 0),
+        }));
+    }
+
+    [Test]
+    public void OccurrencesStillRunningAtPeriodStartAreIncludedAcrossTwoHourDstChange()
+    {
+        // Antarctica/Troll switches between +00 and +02, so a nominal day spanning
+        // the October fall-back lasts 26 hours instead of 24.
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2025, 10, 1, 0, 0, 0, "Antarctica/Troll"),
+            Duration = Duration.FromDays(1),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Minutely, 30),
+        };
+    
+        var tz = DateTimeZoneProviders.Tzdb["Antarctica/Troll"];
+        var result = evt.GetOccurrences(tz, Instant.FromUtc(2025, 10, 26, 10, 0))
+            .Take(2)
+            .Select(x => x.Start.ToInstant())
+            .ToList();
+    
+        Assert.That(result, Is.EqualTo(new[]
+        {
+            // Starts 10:30 local (+02), ends Oct 26 10:30 local (+00) = 10:30 UTC
+            Instant.FromUtc(2025, 10, 25, 8, 30),
+            Instant.FromUtc(2025, 10, 25, 9, 0),
+        }));
+    }
+
+    [Test]
+    public void OccurrencesStillRunningAtPeriodStartAreIncludedWhenLengthInMonthsVaries()
+    {
+        // DTEND is one month after DTSTART: the first occurrence lasts 28 days, the one starting March 1 lasts 31.
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2025, 2, 1),
+            End = new CalDateTime(2025, 3, 1),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Daily),
+        };
+
+        var result = evt.GetOccurrences(DateTimeZone.Utc, Instant.FromUtc(2025, 3, 31, 12, 0))
+            .Take(3)
+            .Select(x => x.Start.Date)
+            .ToList();
+
+        Assert.That(result, Is.EqualTo(new[]
+        {
+            new LocalDate(2025, 3, 1),
+            new LocalDate(2025, 3, 2),
+            new LocalDate(2025, 3, 3),
+        }));
+    }
+
+    [Test]
+    public void OccurrencesStillRunningAtPeriodStartAreIncludedWithExactDuration()
+    {
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2025, 1, 1, 9, 0, 0, CalDateTime.UtcTzId),
+            Duration = Duration.FromHours(2),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Minutely, 30),
+        };
+
+        var result = evt.GetOccurrences(DateTimeZone.Utc, Instant.FromUtc(2025, 1, 2, 10, 15))
+            .Take(2)
+            .Select(x => x.Start.ToInstant())
+            .ToList();
+
+        Assert.That(result, Is.EqualTo(new[]
+        {
+            Instant.FromUtc(2025, 1, 2, 8, 30),
+            Instant.FromUtc(2025, 1, 2, 9, 0),
+        }));
+    }
+
+    [Test]
+    public void TodoOccurrencesStillRunningAtPeriodStartAreIncluded()
+    {
+        var todo = new Todo
+        {
+            Start = new CalDateTime(2025, 1, 1, 9, 0, 0, CalDateTime.UtcTzId),
+            Duration = Duration.FromDays(3),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Daily),
+        };
+
+        var result = todo.GetOccurrences(DateTimeZone.Utc, Instant.FromUtc(2025, 1, 10, 12, 0))
+            .Take(3)
+            .Select(x => x.Start.ToInstant())
+            .ToList();
+
+        Assert.That(result, Is.EqualTo(new[]
+        {
+            Instant.FromUtc(2025, 1, 8, 9, 0),
+            Instant.FromUtc(2025, 1, 9, 9, 0),
+            Instant.FromUtc(2025, 1, 10, 9, 0),
+        }));
+    }
 }
