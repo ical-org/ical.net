@@ -105,4 +105,45 @@ public class CalendarPropertiesTest(SerializerVersion serializerVersion)
         var property = new CalendarProperty();
         Assert.DoesNotThrow(() => property.SetValue(null));
     }
+
+    [Test]
+    public void CopiedPropertyWithoutParametersHasWorkingCollections()
+    {
+        var copy = new CalendarProperty("X-TEST", "value").Copy<CalendarProperty>()!;
+
+        copy.AddParameter("X-PARAM", "a");
+        var child = new CalendarObject("X-CHILD");
+        copy.Children.Add(child);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(copy.Parameters.Get("X-PARAM"), Is.EqualTo("a"));
+            Assert.That(copy.Children, Has.Count.EqualTo(1));
+            Assert.That(child.Parent, Is.SameAs(copy));
+        }
+    }
+
+    [Test]
+    public void CopiedPropertyDoesNotShareParameters()
+    {
+        var original = new CalendarProperty("X-TEST", "value");
+        original.AddParameter("X-PARAM", "a");
+
+        var copy = original.Copy<CalendarProperty>()!;
+        copy.Parameters.Set("X-PARAM", "b");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(original.Parameters.Get("X-PARAM"), Is.EqualTo("a"));
+            Assert.That(copy.Parameters.Get("X-PARAM"), Is.EqualTo("b"));
+        }
+    }
+
+    [Test]
+    public void ParametersAreTheSameInstanceOnEachAccess()
+    {
+        var property = new CalendarProperty("X-TEST");
+        Assert.That(property.Parameters, Is.SameAs(property.Parameters));
+        Assert.That(property.Children, Is.SameAs(property.Children));
+    }
 }
