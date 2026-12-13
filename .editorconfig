@@ -278,3 +278,7 @@ dotnet_style_qualification_for_event = false:suggestion
 
 # Copyright file header
 file_header_template = \nCopyright ical.net project maintainers and contributors.\nLicensed under the MIT license.\n
+
+[Ical.Net/**.cs]
+#call ConfigureAwait on awaited tasks in library code
+dotnet_diagnostic.CA2007.severity = warning
