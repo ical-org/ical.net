@@ -317,7 +317,7 @@ public struct Duration
     private static int? ReadPart(ReadOnlySpan<char> text, ref int pos, char designator, ref bool invalid)
     {
         var end = pos;
-        while (end < text.Length && char.IsDigit(text[end]))
+        while (end < text.Length && char.IsAsciiDigit(text[end]))
         {
             end++;
         }
@@ -330,13 +330,6 @@ public struct Duration
         long value = 0;
         for (var i = pos; i < end && !invalid; i++)
         {
-            // Other Unicode digits match char.IsDigit but are not valid numbers
-            if (!char.IsAsciiDigit(text[i]))
-            {
-                invalid = true;
-                break;
-            }
-
             value = value * 10 + (text[i] - '0');
             invalid = value > int.MaxValue;
         }

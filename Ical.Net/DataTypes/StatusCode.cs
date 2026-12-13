@@ -77,7 +77,7 @@ public class StatusCode : EncodableDataType
         statusCode = null;
 
         // statcode = 1*DIGIT 1*2("." 1*DIGIT)
-        var parts = new int[3];
+        Span<int> parts = stackalloc int[3];
         var count = 0;
         var pos = 0;
 
@@ -89,7 +89,7 @@ public class StatusCode : EncodableDataType
                 pos++;
             }
 
-            if (pos == start || count == parts.Length || !int.TryParse(
+            if (pos == start || !int.TryParse(
 #if NET
                     value.AsSpan(start, pos - start),
 #else
@@ -107,7 +107,7 @@ public class StatusCode : EncodableDataType
                 break;
             }
 
-            if (value[pos] != '.')
+            if (value[pos] != '.' || count == parts.Length)
             {
                 return false;
             }
@@ -120,12 +120,7 @@ public class StatusCode : EncodableDataType
             return false;
         }
 
-        if (count < parts.Length)
-        {
-            System.Array.Resize(ref parts, count);
-        }
-
-        statusCode = new StatusCode(parts);
+        statusCode = new StatusCode(parts.Slice(0, count).ToArray());
         return true;
     }
 
