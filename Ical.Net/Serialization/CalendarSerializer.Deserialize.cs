@@ -84,8 +84,10 @@ public partial class CalendarSerializer
     {
         var reader = new CalendarReader(utf8Stream);
 
-        while (!cancellationToken.IsCancellationRequested)
+        while (true)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             var component = await InternalDeserializeAsync<Calendar>(reader, options, cancellationToken)
                 .ConfigureAwait(false);
 
