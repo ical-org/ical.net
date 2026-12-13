@@ -51,6 +51,22 @@ internal class SerializeAsyncTests
         Assert.That(outputStream.FlushCount, Is.EqualTo(1));
     }
 
+#if NET10_0_OR_GREATER
+    [Test]
+    public async Task DeserializeAsyncEnumerable_CancelBetweenCalendarsThrows()
+    {
+        using var icsStream = new MemoryStream(Encoding.UTF8.GetBytes(IcsFiles.EmptyLines2));
+        using var cts = new CancellationTokenSource();
+        await using var calendars = CalendarSerializer.DeserializeAsyncEnumerable(icsStream, cancellationToken: cts.Token)
+            .GetAsyncEnumerator();
+
+        Assert.That(await calendars.MoveNextAsync(), Is.True);
+        cts.Cancel();
+
+        Assert.That(async () => await calendars.MoveNextAsync(), Throws.InstanceOf<System.OperationCanceledException>());
+    }
+#endif
+
     private sealed class TrackingMemoryStream : MemoryStream
     {
         public int FlushCount { get; private set; }
