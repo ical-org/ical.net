@@ -297,22 +297,28 @@ public sealed class CalendarWriter
 
     public void WriteValue(string value) => WriteValueEscape(value);
 
-    // Date, period and duration values never contain characters
-    // that need escaping, so they are formatted into the buffer directly.
-
-    internal void WriteValue(CalDateTime value)
+    /// <summary>
+    /// Writes the value in the format returned by <see cref="CalDateTime.ToBasicIso"/>.
+    /// </summary>
+    public void WriteValue(CalDateTime value)
     {
         StartWriteValue(CalDateTime.MaxBasicIsoLength);
         _charBufferLength += value.WriteBasicIso(_charBuffer.AsSpan(_charBufferLength));
     }
 
-    internal void WriteValue(Period value)
+    /// <summary>
+    /// Writes the value in the format returned by <see cref="Period.ToBasicIso"/>.
+    /// </summary>
+    public void WriteValue(Period value)
     {
         StartWriteValue(Period.MaxBasicIsoLength);
         _charBufferLength += value.WriteBasicIso(_charBuffer.AsSpan(_charBufferLength));
     }
 
-    internal void WriteValue(Duration value)
+    /// <summary>
+    /// Writes the value in the format returned by <see cref="Duration.ToString"/>.
+    /// </summary>
+    public void WriteValue(Duration value)
     {
         StartWriteValue(Duration.MaxBasicIsoLength);
         _charBufferLength += value.WriteBasicIso(_charBuffer.AsSpan(_charBufferLength));

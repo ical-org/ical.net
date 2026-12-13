@@ -313,12 +313,11 @@ public struct Duration
         return result.Slice(0, written).ToString();
     }
 
-    // Max string length is:
-    // sign: 1 ch
-    // 'P': 1 ch
-    // 'T': 1 ch
-    // values: 10 * 5 ch (int.MaxValue.ToString.Length())
-    // units: 1 * 5 ch
+    /// <summary>
+    /// The maximum length of the value returned by <see cref="ToBasicIso"/>:
+    /// a sign, 'P', 'T', and up to five values of 10 digits
+    /// (the length of <see cref="int.MaxValue"/>), each followed by a unit.
+    /// </summary>
     internal const int MaxBasicIsoLength = 58;
 
     /// <summary>
