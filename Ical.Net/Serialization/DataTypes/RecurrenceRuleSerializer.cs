@@ -193,7 +193,8 @@ public class RecurrenceRuleSerializer : EncodableDataTypeSerializer
     /// </summary>
     /// <param name="tr"></param>
     /// <returns>An <see cref="RecurrenceRule"/> object or <see langword="null"/> for invalid input.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"></exception>
+    /// <exception cref="FormatException">The RRULE format is invalid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A rule part value is outside of the valid range.</exception>
     public override object? Deserialize(TextReader tr)
     {
         var value = tr.ReadToEnd();
@@ -209,137 +210,8 @@ public class RecurrenceRuleSerializer : EncodableDataTypeSerializer
         value = Decode(r, value);
         if (value == null) return null;
 
-        DeserializeRule(value, r, factory);
+        var serializer = factory.Build(typeof(CalDateTime), SerializationContext) as IStringSerializer;
+        RecurrenceRule.Parse(value, r, until => serializer?.Deserialize(new StringReader(until)) as CalDateTime);
         return r;
-    }
-
-    /// <summary>
-    /// Deserializes the recurrence rule.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">Always throws on failure.</exception>
-    private void DeserializeRule(string value, RecurrenceRule r, ISerializerFactory factory)
-    {
-        var freqPartExists = false;
-        var keywordPairs = value.Split(';');
-        foreach (var keywordPair in keywordPairs)
-        {
-            if (keywordPair.Length == 0)
-            {
-                // ignore subsequent semi-colons
-                continue;
-            }
-
-            var keyValues = keywordPair.Split('=');
-            if (keyValues.Length != 2)
-            {
-                throw new ArgumentOutOfRangeException(nameof(value),
-                    $"The recurrence rule part '{keywordPair}' is invalid.");
-            }
-
-            if (keyValues[0].Equals("FREQ", StringComparison.OrdinalIgnoreCase))
-            {
-                freqPartExists = true;
-            }
-
-            ProcessKeyValuePair(keyValues[0].ToLowerInvariant(), keyValues[1], r, factory);
-        }
-
-        if (!freqPartExists)
-        {
-            throw new ArgumentOutOfRangeException(nameof(value),
-                "The recurrence rule must specify a valid FREQ part.");
-        }
-        CheckMutuallyExclusive("COUNT", "UNTIL", r.Count, r.Until);
-        CheckRanges(r);
-    }
-
-    private void ProcessKeyValuePair(string key, string value, RecurrenceRule r, ISerializerFactory factory)
-    {
-        switch (key)
-        {
-            case "freq" when Enum.TryParse(value, true, out FrequencyType freq):
-                r.Frequency = freq;
-                break;
-
-            case "until":
-                var serializer = factory.Build(typeof(CalDateTime), SerializationContext) as IStringSerializer;
-                r.Until = serializer?.Deserialize(new StringReader(value)) as CalDateTime;
-                break;
-
-            case "count":
-                r.Count = Convert.ToInt32(value, CultureInfo.InvariantCulture);
-                break;
-
-            case "interval":
-                r.Interval = Convert.ToInt32(value, CultureInfo.InvariantCulture);
-                break;
-
-            case "bysecond":
-                AddInt32Values(r.BySecond, value);
-                break;
-
-            case "byminute":
-                AddInt32Values(r.ByMinute, value);
-                break;
-
-            case "byhour":
-                AddInt32Values(r.ByHour, value);
-                break;
-
-            case "byday":
-                AddWeekDays(r.ByDay, value);
-                break;
-
-            case "bymonthday":
-                AddInt32Values(r.ByMonthDay, value);
-                break;
-
-            case "byyearday":
-                AddInt32Values(r.ByYearDay, value);
-                break;
-
-            case "byweekno":
-                AddInt32Values(r.ByWeekNo, value);
-                break;
-
-            case "bymonth":
-                AddInt32Values(r.ByMonth, value);
-                break;
-
-            case "bysetpos":
-                AddInt32Values(r.BySetPosition, value);
-                break;
-
-            case "wkst":
-                r.FirstDayOfWeek = GetDayOfWeek(value);
-                break;
-
-            default:
-                throw new ArgumentOutOfRangeException(nameof(key),
-                    $"The recurrence rule part '{key}' or its value {value} is not supported.");
-        }
-    }
-
-    private static void AddWeekDays(IList<WeekDay> byDay, string keyValue)
-    {
-        var days = keyValue.Split(',');
-        foreach (var day in days)
-        {
-            byDay.Add(new WeekDay(day));
-        }
-    }
-
-    private void CheckRanges(RecurrenceRule r)
-    {
-        CheckRange("INTERVAL", r.Interval, 1, int.MaxValue);
-        CheckRange("COUNT", r.Count, 1, int.MaxValue);
-        CheckRange("BYSECOND", r.BySecond, 0, 59);
-        CheckRange("BYMINUTE", r.ByMinute, 0, 59);
-        CheckRange("BYHOUR", r.ByHour, 0, 23);
-        CheckRange("BYMONTHDAY", r.ByMonthDay, -31, 31);
-        CheckRange("BYYEARDAY", r.ByYearDay, -366, 366);
-        CheckRange("BYWEEKNO", r.ByWeekNo, -53, 53);
-        CheckRange("BYMONTH", r.ByMonth, 1, 12);
-        CheckRange("BYSETPOS", r.BySetPosition, -366, 366);
     }
 }
