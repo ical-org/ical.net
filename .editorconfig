@@ -281,4 +281,4 @@ file_header_template = \nCopyright ical.net project maintainers and contributors
 
 [Ical.Net/**.cs]
 #call ConfigureAwait on awaited tasks in library code
-dotnet_diagnostic.CA2007.severity = warning
+dotnet_diagnostic.CA2007.severity = error
