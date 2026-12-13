@@ -101,7 +101,8 @@ public sealed class CalendarReader
 
 #if NET8_0_OR_GREATER
             var bytesRead = await _input
-                .ReadAsync(_buffer.AsMemory(offset), cancellationToken);
+                .ReadAsync(_buffer.AsMemory(offset), cancellationToken)
+                .ConfigureAwait(false);
 #else
             var bytesRead = await _input
                 .ReadAsync(_buffer, offset, _buffer.Length - offset, cancellationToken)
