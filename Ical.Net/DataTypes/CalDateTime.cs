@@ -459,51 +459,50 @@ public sealed class CalDateTime : IFormattable, IEquatable<CalDateTime>
 #endif
         out CalDateTime? result)
     {
-        if (basicIsoString is not null)
+        result = null;
+
+        // Each pattern only matches one length
+        switch (basicIsoString?.Length)
         {
-            var instantResult = instantPattern.Parse(basicIsoString);
-            if (instantResult.Success)
-            {
+            case 16:
+                var instantResult = instantPattern.Parse(basicIsoString);
+                if (!instantResult.Success)
+                {
+                    return false;
+                }
+
                 var utcValue = instantResult.Value.InUtc();
                 if (utcValue.Year < 1)
                 {
-                    result = null;
                     return false;
                 }
 
                 result = FromZonedDateTime(utcValue);
                 return true;
-            }
 
-            var localDateTimeResult = localDateTimePattern.Parse(basicIsoString);
-            if (localDateTimeResult.Success)
-            {
-                if (localDateTimeResult.Value.Year < 1)
+            case 15:
+                var localDateTimeResult = localDateTimePattern.Parse(basicIsoString);
+                if (!localDateTimeResult.Success || localDateTimeResult.Value.Year < 1)
                 {
-                    result = null;
                     return false;
                 }
 
                 result = new CalDateTime(localDateTimeResult.Value, tzId);
                 return true;
-            }
 
-            var localDateResult = localDatePattern.Parse(basicIsoString);
-            if (localDateResult.Success)
-            {
-                if (localDateResult.Value.Year < 1)
+            case 8:
+                var localDateResult = localDatePattern.Parse(basicIsoString);
+                if (!localDateResult.Success || localDateResult.Value.Year < 1)
                 {
-                    result = null;
                     return false;
                 }
 
                 result = new CalDateTime(localDateResult.Value);
                 return true;
-            }
-        }
 
-        result = null;
-        return false;
+            default:
+                return false;
+        }
     }
 
     public static CalDateTime Parse(string? basicIsoString, string? tzId)
