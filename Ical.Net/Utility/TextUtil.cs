@@ -39,7 +39,13 @@ internal static class TextUtil
 
         foreach (var ch in inputLine)
         {
-            var chBytes = utf8.GetByteCount([ch]);
+            // Each surrogate counts as 3 bytes, the same as encoding it on its own.
+            var chBytes = ch switch
+            {
+                < '\u0080' => 1,
+                < '\u0800' => 2,
+                _ => 3,
+            };
 
             // if current char couldn't be placed on current line
             // without a break, write it on a new one
