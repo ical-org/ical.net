@@ -1292,7 +1292,7 @@ internal sealed class RecurrenceRuleEvaluator
                 .At(_referenceTimeOfDay)
                 .InZoneLeniently(_seed.Zone),
 
-            _ => throw new EvaluationException($"Invalid frequency ${_frequency}")
+            _ => throw new EvaluationException($"Invalid frequency {_frequency}")
         };
     }
 }
