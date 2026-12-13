@@ -459,51 +459,50 @@ public sealed class CalDateTime : IFormattable, IEquatable<CalDateTime>
 #endif
         out CalDateTime? result)
     {
-        if (basicIsoString is not null)
+        result = null;
+
+        // Each pattern only matches one length
+        switch (basicIsoString?.Length)
         {
-            var instantResult = instantPattern.Parse(basicIsoString);
-            if (instantResult.Success)
-            {
+            case 16:
+                var instantResult = instantPattern.Parse(basicIsoString);
+                if (!instantResult.Success)
+                {
+                    return false;
+                }
+
                 var utcValue = instantResult.Value.InUtc();
                 if (utcValue.Year < 1)
                 {
-                    result = null;
                     return false;
                 }
 
                 result = FromZonedDateTime(utcValue);
                 return true;
-            }
 
-            var localDateTimeResult = localDateTimePattern.Parse(basicIsoString);
-            if (localDateTimeResult.Success)
-            {
-                if (localDateTimeResult.Value.Year < 1)
+            case 15:
+                var localDateTimeResult = localDateTimePattern.Parse(basicIsoString);
+                if (!localDateTimeResult.Success || localDateTimeResult.Value.Year < 1)
                 {
-                    result = null;
                     return false;
                 }
 
                 result = new CalDateTime(localDateTimeResult.Value, tzId);
                 return true;
-            }
 
-            var localDateResult = localDatePattern.Parse(basicIsoString);
-            if (localDateResult.Success)
-            {
-                if (localDateResult.Value.Year < 1)
+            case 8:
+                var localDateResult = localDatePattern.Parse(basicIsoString);
+                if (!localDateResult.Success || localDateResult.Value.Year < 1)
                 {
-                    result = null;
                     return false;
                 }
 
                 result = new CalDateTime(localDateResult.Value);
                 return true;
-            }
-        }
 
-        result = null;
-        return false;
+            default:
+                return false;
+        }
     }
 
     public static CalDateTime Parse(string? basicIsoString, string? tzId)
@@ -527,8 +526,24 @@ public sealed class CalDateTime : IFormattable, IEquatable<CalDateTime>
     /// <returns>A string representing the date and time (if any) of this value.</returns>
     public string ToBasicIso()
     {
-        // yyyyMMdd, then THHmmss, then Z for UTC: at most 16 characters
-        Span<char> text = stackalloc char[16];
+        Span<char> text = stackalloc char[MaxBasicIsoLength];
+        var length = WriteBasicIso(text);
+
+        return text.Slice(0, length).ToString();
+    }
+
+    /// <summary>
+    /// The maximum length of the value returned by <see cref="ToBasicIso"/>:
+    /// yyyyMMdd, then THHmmss, then Z for UTC.
+    /// </summary>
+    internal const int MaxBasicIsoLength = 16;
+
+    /// <summary>
+    /// Writes the value returned by <see cref="ToBasicIso"/> to the given span.
+    /// </summary>
+    /// <returns>The number of characters written.</returns>
+    internal int WriteBasicIso(Span<char> text)
+    {
         var length = 0;
 
         TextUtil.AppendDigits(text, ref length, Year, 4);
@@ -549,7 +564,7 @@ public sealed class CalDateTime : IFormattable, IEquatable<CalDateTime>
             }
         }
 
-        return text.Slice(0, length).ToString();
+        return length;
     }
 
     #endregion
