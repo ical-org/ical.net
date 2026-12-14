@@ -3,6 +3,7 @@
 // Licensed under the MIT license.
 //
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Ical.Net.CalendarComponents;
@@ -160,4 +161,15 @@ internal abstract class RecurringEvaluator : IEvaluator
 
         return periods;
     }
+
+    protected static void ValidateDtEndDuration(NodaTime.Duration duration)
+    {
+        if (duration < NodaTime.Duration.Zero)
+        {
+            ThrowDtEndIsBeforeDtStart();
+        }
+    }
+
+    protected static void ThrowDtEndIsBeforeDtStart()
+        => throw new InvalidOperationException("DtEnd is before DtStart");
 }

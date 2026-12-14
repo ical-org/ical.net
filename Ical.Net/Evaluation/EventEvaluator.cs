@@ -50,10 +50,7 @@ internal class EventEvaluator : RecurringEvaluator
             var exactDuration = dtEnd
                 .ToZonedOrDefault(referenceTimeZone, TimeZoneProvider).ToInstant() - start.ToInstant();
 
-            if (exactDuration < Duration.Zero)
-            {
-                throw new InvalidOperationException("DtEnd is before DtStart");
-            }
+            ValidateDtEndDuration(exactDuration);
 
             end = start.Plus(exactDuration);
         }
@@ -105,6 +102,11 @@ internal class EventEvaluator : RecurringEvaluator
         // as a nominal duration.
         if (!dtStart.HasTime && !dtEnd.HasTime)
         {
+            if (dtEnd.Date < dtStart.Date)
+            {
+                ThrowDtEndIsBeforeDtStart();
+            }
+
             // Calculate nominal duration between dates
             var nominalDuration = dtEnd.Date.Minus(dtStart.Date);
             return new(nominalDuration);
@@ -130,10 +132,7 @@ internal class EventEvaluator : RecurringEvaluator
 
         var exactDuration = zonedEnd.ToInstant() - zonedStart.ToInstant();
 
-        if (exactDuration < Duration.Zero)
-        {
-            throw new InvalidOperationException("DtEnd is before DtStart");
-        }
+        ValidateDtEndDuration(exactDuration);
 
         return new(exactDuration);
     }

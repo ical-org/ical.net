@@ -41,10 +41,7 @@ internal class TodoEvaluator : RecurringEvaluator
                 .ToInstant()
                 .Minus(start.ToInstant());
 
-            if (exactDuration < NodaTime.Duration.Zero)
-            {
-                throw new InvalidOperationException("DtEnd is before DtStart");
-            }
+            ValidateDtEndDuration(exactDuration);
 
             end = start.Plus(exactDuration);
         }
