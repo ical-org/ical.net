@@ -380,7 +380,7 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
         {
             if (child is IUniqueComponent component)
             {
-                if (component.Uid != null && !UniqueComponents.ContainsKey(component.Uid))
+                if (component.Uid != null && !ContainsUniqueComponent(component))
                 {
                     this.AddChild(child);
                 }
@@ -390,6 +390,17 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
                 this.AddChild(child);
             }
         }
+    }
+
+    private bool ContainsUniqueComponent(IUniqueComponent component)
+    {
+        var recurrenceId = (component as IRecurrable)?.RecurrenceIdentifier;
+
+        return UniqueComponents.Any(c =>
+            string.Equals(c.Uid, component.Uid, StringComparison.Ordinal)
+            && (c as IRecurrable)?.RecurrenceIdentifier is var otherId
+            && Equals(otherId?.StartTime, recurrenceId?.StartTime)
+            && otherId?.Range == recurrenceId?.Range);
     }
 
     public virtual FreeBusy? GetFreeBusy(DateTimeZone timeZone, FreeBusy freeBusyRequest) => CalendarComponents.FreeBusy.Create(this, timeZone, freeBusyRequest);
