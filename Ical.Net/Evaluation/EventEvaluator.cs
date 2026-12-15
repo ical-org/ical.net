@@ -102,13 +102,18 @@ internal class EventEvaluator : RecurringEvaluator
         // as a nominal duration.
         if (!dtStart.HasTime && !dtEnd.HasTime)
         {
-            if (dtEnd.Date < dtStart.Date)
+            // Calculate nominal duration between dates. Only weeks and days
+            // can be used since that is all that is allowed by the DURATION
+            // value type. Since weeks are always 7 days, just get days between.
+            var nominalDuration = Period.Between(dtStart.Date, dtEnd.Date, PeriodUnits.Days);
+
+            // Check for a negative duration. Days are the only units
+            // being set, so those are the only units that need to be checked.
+            if (nominalDuration.Days < 0)
             {
                 ThrowDtEndIsBeforeDtStart();
             }
 
-            // Calculate nominal duration between dates
-            var nominalDuration = dtEnd.Date.Minus(dtStart.Date);
             return new(nominalDuration);
         }
 

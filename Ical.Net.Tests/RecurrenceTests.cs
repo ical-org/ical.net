@@ -5062,30 +5062,6 @@ END:VCALENDAR";
     }
 
     [Test]
-    public void OccurrencesStillRunningAtPeriodStartAreIncludedWhenLengthInMonthsVaries()
-    {
-        // DTEND is one month after DTSTART: the first occurrence lasts 28 days, the one starting March 1 lasts 31.
-        var evt = new CalendarEvent
-        {
-            Start = new CalDateTime(2025, 2, 1),
-            End = new CalDateTime(2025, 3, 1),
-            RecurrenceRule = new RecurrenceRule(FrequencyType.Daily),
-        };
-
-        var result = evt.GetOccurrences(DateTimeZone.Utc, Instant.FromUtc(2025, 3, 31, 12, 0))
-            .Take(3)
-            .Select(x => x.Start.Date)
-            .ToList();
-
-        Assert.That(result, Is.EqualTo(new[]
-        {
-            new LocalDate(2025, 3, 1),
-            new LocalDate(2025, 3, 2),
-            new LocalDate(2025, 3, 3),
-        }));
-    }
-
-    [Test]
     public void OccurrencesStillRunningAtPeriodStartAreIncludedWithExactDuration()
     {
         var evt = new CalendarEvent
@@ -5146,5 +5122,31 @@ END:VCALENDAR";
         // between DtStart and DtEnd as calculated in UTC time not Europe/Berlin.
         var rdateOcc = evt.GetOccurrences(DateTimeZone.Utc).ToList()[1];
         Assert.That(rdateOcc.End.ToInstant(), Is.EqualTo(Instant.FromUtc(2025, 1, 5, 16, 0)));
+    }
+
+    [Test]
+    public void OccurrenceDurationIsEvaluatedUsingOnlyWeeksAndDays()
+    {
+        // DTEND is one month after DTSTART. A nominal DURATION can only be defined
+        // by weeks or days (not years or months), so all occurrences should have
+        // a duration of 28 days, not 1 month.
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2026, 2, 1),
+            End = new CalDateTime(2026, 3, 1),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Monthly),
+        };
+
+        var result = evt.GetOccurrences(DateTimeZone.Utc)
+            .Take(3)
+            .Select(x => x.End.Date)
+            .ToList();
+
+        Assert.That(result, Is.EqualTo(new[]
+        {
+            new LocalDate(2026, 3, 1),
+            new LocalDate(2026, 3, 29),
+            new LocalDate(2026, 4, 29),
+        }));
     }
 }
