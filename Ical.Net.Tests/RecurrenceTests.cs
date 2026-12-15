@@ -3939,7 +3939,7 @@ END:VCALENDAR";
         var dtStart = DateTime.ParseExact(overrideDtStart, "yyyyMMdd", CultureInfo.InvariantCulture);
 
         // Test case from https://github.com/ical-org/ical.net/issues/863 (shortened)
-        var cal = _serializerSwitch.Deserialize<Calendar>($"""
+        var cal = _serializerSwitch.Deserialize<Calendar>(FormattableString.Invariant($"""
                                  BEGIN:VCALENDAR
                                  VERSION:2.0
                                  PRODID:-//Test//EN
@@ -3958,7 +3958,7 @@ END:VCALENDAR";
                                  SUMMARY:Override Event
                                  END:VEVENT
                                  END:VCALENDAR
-                                 """)!;
+                                 """))!;
 
         var tz = CalendarTimeZoneProviders.TzdbWithAliases[_tzid];
 
