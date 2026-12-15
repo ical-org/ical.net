@@ -293,4 +293,44 @@ public class CalendarEventTest
 
         Assert.That(result.Select(x => ((CalendarEvent) x.Source).Uid), Is.EquivalentTo(new[] { "same", "other" }));
     }
+
+    [Test, Category("CalendarEvent")]
+    public void CategoriesListOperationsIgnoreOtherProperties()
+    {
+        var evt = new CalendarEvent { Uid = "uid", Summary = "summary" };
+        var first = new CalendarProperty("CATEGORIES");
+        first.SetValue(new object[] { "a", "b" });
+        var second = new CalendarProperty("CATEGORIES");
+        second.SetValue(new object[] { "c", "d" });
+        evt.Properties.Add(first);
+        evt.Properties.Add(second);
+        var categories = evt.Categories;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(categories.IndexOf("a"), Is.Zero);
+            Assert.That(categories.IndexOf("d"), Is.EqualTo(3));
+            Assert.That(categories.IndexOf("missing"), Is.EqualTo(-1));
+        }
+
+        categories.Insert(1, "x");
+        categories.Insert(4, "y");
+        categories.Insert(categories.Count, "z");
+        Assert.That(categories, Is.EqualTo(new[] { "a", "x", "b", "c", "y", "d", "z" }));
+
+        categories.RemoveAt(0);
+        categories.RemoveAt(3);
+        categories[2] = "w";
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(categories, Is.EqualTo(new[] { "x", "b", "w", "d", "z" }));
+            Assert.That(evt.Uid, Is.EqualTo("uid"));
+            Assert.That(evt.Summary, Is.EqualTo("summary"));
+        }
+
+        var empty = new CalendarEvent().Categories;
+        empty.Insert(0, "a");
+        Assert.That(empty, Is.EqualTo(new[] { "a" }));
+    }
 }
