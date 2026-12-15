@@ -150,4 +150,38 @@ public class TodoTest(SerializerVersion serializerVersion)
             Assert.That(todo.IsCompleted, Is.False);
         }
     }
+
+    [Test, Category("Todo")]
+    public void Todo_OccurrencesUseDurationAndRecurrenceDatePeriods()
+    {
+        var start = new CalDateTime(2025, 1, 1, 9, 0, 0, CalDateTime.UtcTzId);
+        var todo = new Todo { Start = start, Duration = Duration.FromHours(1) };
+        todo.RecurrenceDates.Add(new Period(new CalDateTime(2025, 1, 2, 9, 0, 0, CalDateTime.UtcTzId), Duration.FromHours(2)));
+        todo.RecurrenceDates.Add(new Period(new CalDateTime(2025, 1, 3, 9, 0, 0, CalDateTime.UtcTzId), new CalDateTime(2025, 1, 3, 12, 0, 0, CalDateTime.UtcTzId)));
+        todo.RecurrenceDates.Add(new CalDateTime(2025, 1, 4, 9, 0, 0, CalDateTime.UtcTzId));
+
+        var durations = todo.GetOccurrences(NodaTime.DateTimeZone.Utc).Select(o => (o.End.ToInstant() - o.Start.ToInstant()).TotalHours).ToList();
+
+        Assert.That(durations, Is.EqualTo(new[] { 1.0, 2.0, 3.0, 1.0 }));
+    }
+
+    [Test, Category("Todo")]
+    public void Todo_OccurrencesUseDue()
+    {
+        var todo = new Todo
+        {
+            Start = new CalDateTime(2025, 1, 1, 9, 0, 0, CalDateTime.UtcTzId),
+            Due = new CalDateTime(2025, 1, 1, 11, 30, 0, CalDateTime.UtcTzId),
+            RecurrenceRule = new("FREQ=DAILY;COUNT=2")
+        };
+
+        var occurrences = todo.GetOccurrences(NodaTime.DateTimeZone.Utc).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(occurrences, Has.Count.EqualTo(2));
+            Assert.That((occurrences[1].End.ToInstant() - occurrences[1].Start.ToInstant()).TotalMinutes, Is.EqualTo(150));
+            Assert.That(new Todo().GetOccurrences(NodaTime.DateTimeZone.Utc), Is.Empty);
+        }
+    }
 }
