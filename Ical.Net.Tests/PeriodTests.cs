@@ -179,4 +179,24 @@ public class PeriodTests
 
         Assert.That(period.ToBasicIso(), Is.EqualTo("20250102T030405Z/P2147483647W2147483647DT2147483647H2147483647M2147483647S"));
     }
+
+    [TestCase(null)]
+    [TestCase("20250101T000000Z")]
+    [TestCase("invalid/PT1H")]
+    [TestCase("20250101T000000Z/invalid")]
+    public void TryParseRejectsInvalidValues(string? value)
+        => Assert.That(Period.TryParse(value, null, out _), Is.False);
+
+    [Test]
+    public void ExactDurationCannotBeAddedToDate()
+        => Assert.That(() => new Period(new CalDateTime(2025, 1, 1), Duration.FromHours(1)), Throws.ArgumentException);
+
+    [Test]
+    public void CopyFromIgnoresOtherTypes()
+    {
+        var period = new Period(new CalDateTime(2025, 1, 1), Duration.FromDays(1));
+        period.CopyFrom(new Trigger());
+
+        Assert.That(period.Duration, Is.EqualTo(Duration.FromDays(1)));
+    }
 }
