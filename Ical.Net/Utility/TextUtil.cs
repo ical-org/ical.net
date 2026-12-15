@@ -88,12 +88,12 @@ internal static class TextUtil
     /// <summary> Removes blank lines from a string with normalized (\r\n) line endings </summary>
     public static string RemoveEmptyLines(string s)
     {
-        var len = -1;
-        while (len != s.Length)
+        int len;
+        do
         {
-            s = s.Replace("\r\n\r\n", SerializationConstants.LineBreak);
             len = s.Length;
-        }
+            s = s.Replace("\r\n\r\n", SerializationConstants.LineBreak);
+        } while (len != s.Length);
         return s;
     }
 
