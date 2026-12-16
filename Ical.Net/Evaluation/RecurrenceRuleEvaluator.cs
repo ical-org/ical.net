@@ -503,7 +503,9 @@ internal sealed class RecurrenceRuleEvaluator
         foreach (var value in ByMonth())
         {
             // Skip months that are too short to contain the reference day.
-            if (referenceDay <= CalendarSystem.Iso.GetDaysInMonth(value.Year, value.Month))
+            // Compare value day first as GetDaysInMonth is an expensive operation.
+            if (value.Day == referenceDay
+                || referenceDay <= CalendarSystem.Iso.GetDaysInMonth(value.Year, value.Month))
             {
                 yield return value;
             }
