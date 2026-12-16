@@ -5129,4 +5129,22 @@ END:VCALENDAR";
             Instant.FromUtc(2025, 1, 10, 9, 0),
         }));
     }
+
+    [Test]
+    public void RDateDurationUsesEventDuration()
+    {
+        // This event is invalid because the end should be floating to
+        // match the start. This case is handled anyway.
+        var evt = new CalendarEvent
+        {
+            DtStart = new CalDateTime(2025, 1, 1, 9, 0, 0),
+            DtEnd = new CalDateTime(2025, 1, 1, 12, 0, 0, "America/New_York"),
+        };
+        evt.RecurrenceDates.Add(new CalDateTime(2025, 1, 5, 9, 0, 0, "Europe/Berlin"));
+
+        // Verify that the duration applied to the RDATE is the duration
+        // between DtStart and DtEnd as calculated in UTC time not Europe/Berlin.
+        var rdateOcc = evt.GetOccurrences(DateTimeZone.Utc).ToList()[1];
+        Assert.That(rdateOcc.End.ToInstant(), Is.EqualTo(Instant.FromUtc(2025, 1, 5, 16, 0)));
+    }
 }

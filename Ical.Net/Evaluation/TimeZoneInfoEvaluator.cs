@@ -17,11 +17,16 @@ internal class TimeZoneInfoEvaluator : RecurringEvaluator
         set => Recurrable = value;
     }
 
-    protected override NodaTime.ZonedDateTime GetEnd(NodaTime.ZonedDateTime start) => start;
+    protected override OccurrenceDurationCalculator GetDurationCalculator(
+        NodaTime.DateTimeZone evaluationTimeZone)
+        => OccurrenceDurationCalculator.Zero;
 
     protected override NodaTime.IDateTimeZoneProvider TimeZoneProvider => CalendarTimeZoneProviders.TzdbWithAliases;
 
-    protected override EvaluationPeriod EvaluateRDate(Period rdate, NodaTime.DateTimeZone referenceTimeZone)
+    protected override EvaluationPeriod EvaluateRDate(
+        Period rdate,
+        NodaTime.DateTimeZone referenceTimeZone,
+        OccurrenceDurationCalculator durationCalculator)
     {
         var offsetFrom = TimeZoneInfo.OffsetFrom
             ?? throw new InvalidOperationException($"Time zone info \"{TimeZoneInfo.TimeZoneName}\" must have a TZOFFSETFROM value");
