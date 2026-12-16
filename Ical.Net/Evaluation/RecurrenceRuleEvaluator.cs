@@ -502,8 +502,8 @@ internal sealed class RecurrenceRuleEvaluator
 
         foreach (var value in ByMonth())
         {
-            // Allow day to be different from the reference day
-            // if there are fewer days in the month.
+            // Skip months that are too short to contain the reference day.
+            // Compare value day first as GetDaysInMonth is an expensive operation.
             if (value.Day == referenceDay
                 || referenceDay <= CalendarSystem.Iso.GetDaysInMonth(value.Year, value.Month))
             {
@@ -1294,7 +1294,7 @@ internal sealed class RecurrenceRuleEvaluator
                 .At(_referenceTimeOfDay)
                 .InZoneLeniently(_seed.Zone),
 
-            _ => throw new EvaluationException($"Invalid frequency ${_frequency}")
+            _ => throw new EvaluationException($"Invalid frequency {_frequency}")
         };
     }
 }

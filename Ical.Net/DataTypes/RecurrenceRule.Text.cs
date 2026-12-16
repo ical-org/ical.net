@@ -101,7 +101,12 @@ public partial class RecurrenceRule
     public static RecurrenceRule Parse(string value)
     {
         var r = new RecurrenceRule();
+        Parse(value, r, static until => CalDateTime.Parse(until, tzId: null));
+        return r;
+    }
 
+    internal static void Parse(string value, RecurrenceRule r, Func<string, CalDateTime?> parseUntil)
+    {
         var freqPartExists = false;
         var keywordPairs = value.Split(';');
         foreach (var keywordPair in keywordPairs)
@@ -123,7 +128,7 @@ public partial class RecurrenceRule
                 freqPartExists = true;
             }
 
-            ProcessKeyValuePair(keyValues[0].ToLowerInvariant(), keyValues[1], r);
+            ProcessKeyValuePair(keyValues[0].ToLowerInvariant(), keyValues[1], r, parseUntil);
         }
 
         if (!freqPartExists)
@@ -133,8 +138,6 @@ public partial class RecurrenceRule
 
         CheckMutuallyExclusive("COUNT", "UNTIL", r.Count, r.Until);
         CheckRanges(r);
-
-        return r;
     }
 
 
@@ -225,7 +228,7 @@ public partial class RecurrenceRule
         CheckRange("BYSETPOS", r.BySetPosition, -366, 366);
     }
 
-    private static void ProcessKeyValuePair(string key, string value, RecurrenceRule r)
+    private static void ProcessKeyValuePair(string key, string value, RecurrenceRule r, Func<string, CalDateTime?> parseUntil)
     {
         switch (key)
         {
@@ -234,7 +237,7 @@ public partial class RecurrenceRule
                 break;
 
             case "until":
-                r.Until = CalDateTime.Parse(value, tzId: null);
+                r.Until = parseUntil(value);
                 break;
 
             case "count":
