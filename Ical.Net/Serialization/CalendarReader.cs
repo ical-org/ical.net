@@ -101,7 +101,8 @@ public sealed class CalendarReader
 
 #if NET8_0_OR_GREATER
             var bytesRead = await _input
-                .ReadAsync(_buffer.AsMemory(offset), cancellationToken);
+                .ReadAsync(_buffer.AsMemory(offset), cancellationToken)
+                .ConfigureAwait(false);
 #else
             var bytesRead = await _input
                 .ReadAsync(_buffer, offset, _buffer.Length - offset, cancellationToken)
@@ -199,7 +200,7 @@ public sealed class CalendarReader
             // end of the buffer without reaching the end of a content line.
             if (_bufferLength > 0)
             {
-                Array.Copy(_buffer, _bufferStart, _buffer, 0, _buffer.Length - _bufferStart);
+                Array.Copy(_buffer, _bufferStart, _buffer, 0, _bufferLength);
             }
 
             // Start writing at the start of the buffer
