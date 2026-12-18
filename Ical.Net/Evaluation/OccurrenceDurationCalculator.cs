@@ -20,6 +20,7 @@ internal readonly struct OccurrenceDurationCalculator
     public OccurrenceDurationCalculator(Period nominalPart)
     {
         Debug.Assert(!nominalPart.HasTimeComponent);
+        Debug.Assert(nominalPart.Months == 0 && nominalPart.Years == 0);
 
         _nominalPart = nominalPart;
         _timePart = Duration.Zero;
@@ -34,6 +35,7 @@ internal readonly struct OccurrenceDurationCalculator
     public OccurrenceDurationCalculator(Period nominalPart, Duration timePart)
     {
         Debug.Assert(!nominalPart.HasTimeComponent);
+        Debug.Assert(nominalPart.Months == 0 && nominalPart.Years == 0);
 
         _nominalPart = nominalPart;
         _timePart = timePart;
@@ -74,16 +76,15 @@ internal readonly struct OccurrenceDurationCalculator
             return _timePart;
         }
 
-        // Get the maximum possible duration of the nominal part.
-        // A month has up to 31 days, a year up to 366, and days can be longer across
-        // an offset change (e.g. daylight saving). An offset change is within the
-        // difference between the zone's extreme offsets.
-        var maxNominal = Duration.FromDays((nominalPart.Years * 366)
-            + (nominalPart.Months * 31) + (nominalPart.Weeks * 7) + nominalPart.Days);
+        // The nominal part can only have weeks or days as units,
+        // so just use the standard 7-day week and 24-hour day.
+        var nominalAsDuration = nominalPart.ToDuration();
 
+        // An offset change is within the difference between
+        // the zone's extreme offsets.
         var maxOffsetChange = Duration.FromSeconds(
             timeZone.MaxOffset.Seconds - timeZone.MinOffset.Seconds);
 
-        return _timePart + maxNominal + maxOffsetChange;
+        return _timePart + nominalAsDuration + maxOffsetChange;
     }
 }
