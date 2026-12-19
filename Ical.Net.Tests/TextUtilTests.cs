@@ -16,7 +16,7 @@ public class TextUtilTests
     [TestCase("a\r\n\r\nb", ExpectedResult = "a\r\nb")]
     [TestCase("a\r\n\r\n\r\nb", ExpectedResult = "a\r\nb")]
     [TestCase("a\r\n\r\n\r\n\r\n\r\nb", ExpectedResult = "a\r\nb")]
-    public string RemoveEmptyLines_RemovesAllBlankLines(string input)
+    public string RemoveEmptyLines_RemovesAllEmptyLines(string input)
         => TextUtil.RemoveEmptyLines(input);
 
     [Test, TestCaseSource(nameof(FoldLines_TestCases))]

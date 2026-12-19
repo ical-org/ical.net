@@ -85,7 +85,10 @@ internal static class TextUtil
         }
     }
 
-    /// <summary> Removes blank lines from a string with normalized (\r\n) line endings </summary>
+    /// <summary>
+    /// Removes empty lines from a string with normalized (\r\n) line endings.
+    /// Lines holding only whitespace are folded continuations, which <see cref="UnwrapLines"/> removes beforehand.
+    /// </summary>
     public static string RemoveEmptyLines(string s)
     {
         int len;
