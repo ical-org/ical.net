@@ -5,9 +5,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
 using Ical.Net.Serialization;
 
 namespace Ical.Net.Utility;
@@ -84,41 +82,6 @@ internal static class TextUtil
             yield return str.Substring(index, Math.Min(chunkSize, str.Length - index));
         }
     }
-
-    /// <summary>
-    /// Removes empty lines from a string with normalized (\r\n) line endings.
-    /// Lines holding only whitespace are folded continuations, which <see cref="UnwrapLines"/> removes beforehand.
-    /// </summary>
-    public static string RemoveEmptyLines(string s)
-    {
-        int len;
-        do
-        {
-            len = s.Length;
-            s = s.Replace("\r\n\r\n", SerializationConstants.LineBreak);
-        } while (len != s.Length);
-        return s;
-    }
-
-    internal static readonly Regex NormalizeToCrLf = new Regex(@"((\r(?=[^\n]))|((?<=[^\r])\n))", RegexOptions.Compiled, RegexDefaults.Timeout);
-
-    /// <summary>
-    /// Normalizes line endings, converting "\r" into "\r\n" and "\n" into "\r\n".
-    /// </summary>
-    public static TextReader Normalize(string s, SerializationContext ctx)
-    {
-        // Replace \r and \n with \r\n.
-        s = NormalizeToCrLf.Replace(s, SerializationConstants.LineBreak);
-
-        s = RemoveEmptyLines(UnwrapLines(s));
-
-        return new StringReader(s);
-    }
-
-    internal static readonly Regex NewLineMatch = new Regex(@"(\r\n[ \t])", RegexOptions.Compiled, RegexDefaults.Timeout);
-
-    /// <summary> Unwraps lines from the RFC 5545 "line folding" technique. </summary>
-    public static string UnwrapLines(string s) => NewLineMatch.Replace(s, string.Empty);
 
     public static bool Contains(this string haystack, string needle, StringComparison stringComparison)
         => haystack.IndexOf(needle, stringComparison) >= 0;
