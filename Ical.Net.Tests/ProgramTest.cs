@@ -5,6 +5,8 @@
 
 using System;
 using System.Linq;
+using Ical.Net.CalendarComponents;
+using Ical.Net.DataTypes;
 using NodaTime;
 using NUnit.Framework;
 
@@ -122,6 +124,28 @@ public class ProgramTest(SerializerVersion serializerVersion)
         }
 
         Assert.That(occurrences, Has.Count.EqualTo(dateTimes1.Length), "There should be exactly " + dateTimes1.Length + " occurrences; there were " + occurrences.Count);
+    }
+
+    [Test]
+    public void MergeSkipsComponentsWithExistingUid()
+    {
+        var start = new CalDateTime(2025, 1, 1, 9, 0, 0, CalDateTime.UtcTzId);
+        var target = new Calendar();
+        target.Events.Add(new CalendarEvent { Uid = "1", Summary = "original" });
+
+        var source = new Calendar();
+        source.Events.Add(new CalendarEvent { Uid = "1", Summary = "duplicate" });
+        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(start) });
+        source.Events.Add(new CalendarEvent { Uid = "2" });
+
+        target.MergeWith(source);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(target.Events, Has.Count.EqualTo(3));
+            Assert.That(target.Events.Where(e => e.RecurrenceIdentifier == null).Select(e => e.Summary), Is.EqualTo(new[] { "original", null }));
+            Assert.That(target.Events.Count(e => e.RecurrenceIdentifier != null), Is.EqualTo(1));
+        }
     }
 
     [Test]
