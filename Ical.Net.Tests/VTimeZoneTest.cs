@@ -1,4 +1,4 @@
-//
+﻿//
 // Copyright ical.net project maintainers and contributors.
 // Licensed under the MIT license.
 //
@@ -9,7 +9,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Ical.Net.CalendarComponents;
 using Ical.Net.DataTypes;
-using Ical.Net.Utility;
 using NodaTime;
 using NodaTime.TimeZones;
 using NUnit.Framework;
@@ -106,7 +105,7 @@ public class VTimeZoneTest(SerializerVersion serializerVersion)
     {
         var iCal = CreateTestCalendar("Europe/Moscow");
         // Unwrap the lines to make it easier to search for specific values
-        var serialized = TextUtil.UnwrapLines(_serializerSwitch.Serialize(iCal));
+        var serialized = _serializerSwitch.Serialize(iCal).Replace("\r\n ", string.Empty);
 
         using (Assert.EnterMultipleScope())
         {
@@ -232,7 +231,7 @@ public class VTimeZoneTest(SerializerVersion serializerVersion)
     {
         var iCal = CreateTestCalendar("America/Anchorage");
         // Unwrap the lines to make it easier to search for specific values
-        var serialized = TextUtil.UnwrapLines(_serializerSwitch.Serialize(iCal));
+        var serialized = _serializerSwitch.Serialize(iCal).Replace("\r\n ", string.Empty);
 
         using (Assert.EnterMultipleScope())
         {
