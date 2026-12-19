@@ -72,5 +72,25 @@ public class TextUtilTests
         yield return new TestCaseData(multiByteString210Octets)
             .Returns(multiByteString210OctetsReturns)
             .SetName("String with multi-byte characters exceeding 75 octets is folded correctly");
+
+        yield return new TestCaseData(new string('a', 73) + "éé")
+            .Returns(new string('a', 73) + "é" + SerializationConstants.LineBreak + " é" + SerializationConstants.LineBreak)
+            .SetName("Two-byte character ending exactly at 75 octets stays on the line");
+
+        yield return new TestCaseData(new string('a', 74) + "éb")
+            .Returns(new string('a', 74) + SerializationConstants.LineBreak + " éb" + SerializationConstants.LineBreak)
+            .SetName("Two-byte character crossing 75 octets moves to the next line");
+
+        yield return new TestCaseData(new string('a', 72) + "中中")
+            .Returns(new string('a', 72) + "中" + SerializationConstants.LineBreak + " 中" + SerializationConstants.LineBreak)
+            .SetName("Three-byte character ending exactly at 75 octets stays on the line");
+
+        yield return new TestCaseData(new string('a', 69) + "😀bbbbb")
+            .Returns(new string('a', 69) + "😀" + SerializationConstants.LineBreak + " bbbbb" + SerializationConstants.LineBreak)
+            .SetName("Surrogate pair filling the line stays on the line");
+
+        yield return new TestCaseData(new string('a', 73) + "😀bb")
+            .Returns(new string('a', 73) + SerializationConstants.LineBreak + " 😀bb" + SerializationConstants.LineBreak)
+            .SetName("Surrogate pair crossing 75 octets moves to the next line");
     }
 }
