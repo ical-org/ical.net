@@ -4,39 +4,52 @@ on:
   # workflow_dispatch: {}  # temporarily enable the workflow for manual runs
   pull_request:
     branches:
-      - main
+      - version/v5
     paths-ignore:
       - '**/*.md'
   push:
     branches:
-      - main
+      - version/v5
       - 'pr/**/*'
       - 'wip/**/*'
     paths-ignore:
       - '**/*.md'
 
+permissions:
+ contents: read
+
 jobs:
   tests:
-    runs-on: ubuntu-22.04  # ubuntu-24.04 does not include mono needed for net4x tests
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-26.04
+            framework: net8.0
+          - os: ubuntu-26.04
+            framework: net6.0
+          - os: windows-2025
+            framework: net48
+
+    runs-on: ${{ matrix.os }}
 
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v7
-      with:
-        fetch-depth: 0  # Fetch all history for all tags and branches
-    - name: Set Git config for line endings
-      run: git config --global core.autocrlf true
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: |
-          10.0.x
-          8.0.x
-          6.0.x
-          3.1.x
-    - name: Restore dependencies
-      run: dotnet restore
-    - name: Build
-      run: dotnet build --no-restore --configuration Release -p:nowarn=1591
-    - name: Test
-      run: dotnet test --no-build --configuration Release --verbosity normal
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            6.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore ./Ical.Net.Tests/Ical.Net.Tests.csproj
+
+      - name: Build
+        run: dotnet build ./Ical.Net.Tests/Ical.Net.Tests.csproj --no-restore --configuration Release -p:nowarn=1591 --framework ${{ matrix.framework }}
+
+      - name: Test
+        run: dotnet test --no-build --configuration Release --verbosity normal --framework ${{ matrix.framework }}
