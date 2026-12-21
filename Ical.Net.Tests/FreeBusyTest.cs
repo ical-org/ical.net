@@ -5,8 +5,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Ical.Net.CalendarComponents;
 using Ical.Net.DataTypes;
+using Ical.Net.Serialization;
 using NodaTime;
 using NUnit.Framework;
 using Duration = Ical.Net.DataTypes.Duration;
@@ -285,5 +287,55 @@ public class FreeBusyTest
         var organizer = new Organizer("mailto:organizer@example.com");
         var freeBusy = calendar.GetFreeBusy(DateTimeZone.Utc, organizer, contacts, new(2025, 9, 1, 0, 0, 0), new(2025, 9, 2, 0, 0, 0));
         return freeBusy ?? throw new InvalidOperationException("GetFreeBusy returned null.");
+    }
+
+    [Test, Category("FreeBusy")]
+    public void FreeBusyEntriesRoundTrip()
+    {
+        var start = new CalDateTime(2025, 6, 1, 8, 0, 0, "UTC");
+        var freeBusy = new FreeBusy();
+        freeBusy.Entries.Add(new FreeBusyEntry(new Period(start, Duration.FromHours(1)), FreeBusyStatus.Busy));
+        freeBusy.Entries.Add(new FreeBusyEntry(new Period(start, Duration.FromHours(2)), FreeBusyStatus.BusyTentative));
+        freeBusy.Entries.Add(new FreeBusyEntry(new Period(start, Duration.FromHours(3)), FreeBusyStatus.BusyUnavailable));
+        freeBusy.Entries.Add(new FreeBusyEntry(new Period(start, Duration.FromHours(4)), FreeBusyStatus.Free));
+        var cal = new Calendar();
+        cal.Children.Add(freeBusy);
+
+        var ics = CalendarSerializer.Serialize(cal)!;
+        var deserialized = CalendarSerializer.Deserialize<Calendar>(ics)!.FreeBusy.Single();
+
+        var merged = new FreeBusy();
+        merged.MergeWith(deserialized);
+        merged.MergeWith(deserialized);
+        merged.MergeWith(new Calendar());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ics, Does.Contain("FREEBUSY;FBTYPE=BUSY-TENTATIVE:"));
+            Assert.That(deserialized.Entries.Select(e => e.Status), Is.EqualTo(new[]
+            {
+                FreeBusyStatus.Busy, FreeBusyStatus.BusyTentative, FreeBusyStatus.BusyUnavailable, FreeBusyStatus.Free
+            }));
+            Assert.That(merged.Entries, Has.Count.EqualTo(4));
+            Assert.That(freeBusy.GetFreeBusyStatus((Period?) null), Is.EqualTo(FreeBusyStatus.Free));
+            Assert.That(freeBusy.GetFreeBusyStatus((CalDateTime?) null), Is.EqualTo(FreeBusyStatus.Free));
+            Assert.That(() => freeBusy.GetFreeBusyStatus(new Period(new CalDateTime(2025, 6, 1, 8, 0, 0), Duration.FromHours(1))), Throws.ArgumentException);
+            Assert.That(() => freeBusy.GetFreeBusyStatus(new Period(start, new CalDateTime(2025, 6, 1, 9, 0, 0))), Throws.ArgumentException);
+            Assert.That(FreeBusy.Create(new CalendarProperty("X-A", "x"), DateTimeZone.Utc, FreeBusy.CreateRequest(start, start, null, null)), Is.Null);
+        }
+    }
+
+    [Test, Category("FreeBusy")]
+    public void InvalidFreeBusyValueThrows()
+    {
+        const string ics = """
+            BEGIN:VCALENDAR
+            BEGIN:VFREEBUSY
+            FREEBUSY:invalid
+            END:VFREEBUSY
+            END:VCALENDAR
+            """;
+
+        Assert.That(() => CalendarSerializer.Deserialize<Calendar>(ics), Throws.Exception);
     }
 }

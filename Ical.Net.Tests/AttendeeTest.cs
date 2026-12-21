@@ -7,6 +7,7 @@ using Ical.Net;
 using Ical.Net.CalendarComponents;
 using Ical.Net.DataTypes;
 using NUnit.Framework;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -89,5 +90,44 @@ public class AttendeeTest
 
         evt.Attendees.Remove(_attendees.Last());
         Assert.That(evt.Attendees.Count, Is.EqualTo(0));
+    }
+
+    [Test, Category("Attendee")]
+    public void PropertiesAreReadFromParameters()
+    {
+        var attendee = new Attendee("mailto:a@example.com");
+        attendee.Parameters.Set("SENT-BY", "mailto:b@example.com");
+        attendee.Parameters.Set("CUTYPE", "GROUP");
+        attendee.Parameters.Set("ROLE", ParticipationRole.Chair);
+        attendee.Parameters.Set(EventParticipationStatus.Key, EventParticipationStatus.Declined);
+        attendee.Parameters.Set("RSVP", "TRUE");
+        attendee.Parameters.Set("DELEGATED-TO", "mailto:c@example.com");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(attendee.SentBy, Is.EqualTo(new Uri("mailto:b@example.com")));
+            Assert.That(attendee.Type, Is.EqualTo("GROUP"));
+            Assert.That(attendee.Role, Is.EqualTo(ParticipationRole.Chair));
+            Assert.That(attendee.ParticipationStatus, Is.EqualTo(EventParticipationStatus.Declined));
+            Assert.That(attendee.Rsvp, Is.True);
+            Assert.That(attendee.DelegatedTo, Is.EqualTo(new[] { "mailto:c@example.com" }));
+        }
+
+        attendee.Type = "group";
+        attendee.Role = "chair";
+        attendee.CommonName = "Name";
+        attendee.CommonName = "name";
+        attendee.SentBy = attendee.SentBy;
+        attendee.DirectoryEntry = new Uri("ldap://example.com");
+        attendee.DirectoryEntry = attendee.DirectoryEntry;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(attendee.Type, Is.EqualTo("GROUP"));
+            Assert.That(attendee.Role, Is.EqualTo(ParticipationRole.Chair));
+            Assert.That(attendee.CommonName, Is.EqualTo("Name"));
+            Assert.That(attendee.Parameters.Get("DIR"), Is.EqualTo("ldap://example.com"));
+            Assert.That(() => new Attendee("not a uri"), Throws.ArgumentException);
+        }
     }
 }
