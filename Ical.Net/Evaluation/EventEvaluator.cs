@@ -77,7 +77,9 @@ internal class EventEvaluator : RecurringEvaluator
 
         if (calendarEvent.Duration is { } duration)
         {
-            return new(duration);
+            ValidateDuration(duration);
+
+            return new(duration.GetNominalPart(), duration.GetTimePart());
         }
 
         if (calendarEvent.DtStart is not { } dtStart)

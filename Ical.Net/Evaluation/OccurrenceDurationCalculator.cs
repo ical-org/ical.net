@@ -32,15 +32,13 @@ internal readonly struct OccurrenceDurationCalculator
         _timePart = timePart;
     }
 
-    public OccurrenceDurationCalculator(DataTypes.Duration duration)
+    public OccurrenceDurationCalculator(Period nominalPart, Duration timePart)
     {
-        if (duration.Sign < 0)
-        {
-            throw new InvalidOperationException("Occurrence duration must be non-negative.");
-        }
+        Debug.Assert(!nominalPart.HasTimeComponent);
+        Debug.Assert(nominalPart.Months == 0 && nominalPart.Years == 0);
 
-        _nominalPart = duration.GetNominalPart();
-        _timePart = duration.GetTimePart();
+        _nominalPart = nominalPart;
+        _timePart = timePart;
     }
 
     public ZonedDateTime GetEnd(ZonedDateTime start)
@@ -54,7 +52,6 @@ internal readonly struct OccurrenceDurationCalculator
             return start.Plus(_timePart);
         }
 
-        // Add weeks and days in local time before applying the exact time across offset changes.
         var end = start.LocalDateTime
             .Plus(nominalPart)
             .InZoneRelativeTo(start)

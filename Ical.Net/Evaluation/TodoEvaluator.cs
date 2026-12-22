@@ -66,7 +66,11 @@ internal class TodoEvaluator : RecurringEvaluator
                 throw new EvaluationException("DtStart must be set when a TODO has a duration.");
             }
 
-            return new(duration);
+            ValidateDuration(duration);
+
+            // Add nominal values (weeks & days) to local time
+            // and then add accurate time to zoned time.
+            return new(duration.GetNominalPart(), duration.GetTimePart());
         }
 
         if (Todo.Due is { } due && dtStart is not null)

@@ -490,7 +490,8 @@ public class RecurrenceTests_From_Issues
             Duration = DataTypes.Duration.Parse(value),
         };
 
-        Assert.That(() => evt.GetOccurrences(DateTimeZone.Utc), Throws.InvalidOperationException);
+        Assert.That(() => evt.GetOccurrences(DateTimeZone.Utc),
+            Throws.InvalidOperationException.With.Message.EqualTo("Duration must be non-negative."));
     }
 
     [Test]
@@ -504,7 +505,8 @@ public class RecurrenceTests_From_Issues
         };
 
         // Subtracting a negative duration from MaxValue would overflow.
-        Assert.That(() => todo.GetOccurrences(DateTimeZone.Utc, Instant.MaxValue), Throws.InvalidOperationException);
+        Assert.That(() => todo.GetOccurrences(DateTimeZone.Utc, Instant.MaxValue),
+            Throws.InvalidOperationException.With.Message.EqualTo("Duration must be non-negative."));
     }
 
     [Test]
