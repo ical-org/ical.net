@@ -12,7 +12,7 @@ namespace Ical.Net.DataTypes;
 /// <summary>
 /// Represents an iCalendar DURATION.
 /// </summary>
-public struct Duration
+public readonly struct Duration
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="Duration"/> struct.
@@ -42,7 +42,7 @@ public struct Duration
     public static Duration FromPeriod(NodaTime.Period p)
         => new(p.Weeks, p.Days, (int) p.Hours, (int) p.Minutes, (int) p.Seconds);
 
-    public readonly NodaTime.Period ToPeriod()
+    public NodaTime.Period ToPeriod()
     {
         var b = new NodaTime.PeriodBuilder
         {
@@ -56,7 +56,7 @@ public struct Duration
         return b.Build();
     }
 
-    public readonly NodaTime.Period GetNominalPart()
+    public NodaTime.Period GetNominalPart()
     {
         var b = new NodaTime.PeriodBuilder
         {
@@ -67,7 +67,7 @@ public struct Duration
         return b.Build();
     }
 
-    public readonly NodaTime.Duration GetTimePart()
+    public NodaTime.Duration GetTimePart()
     {
         var b = new NodaTime.PeriodBuilder
         {
