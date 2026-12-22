@@ -5,7 +5,6 @@
 
 using System;
 using System.Globalization;
-using Ical.Net.Serialization.DataTypes;
 using Ical.Net.Utility;
 
 namespace Ical.Net.DataTypes;
@@ -22,28 +21,22 @@ public struct Duration
     /// <exception cref="ArgumentException">Thrown if not all non-null arguments have the same sign.</exception>
     public Duration(int? weeks = null, int? days = null, int? hours = null, int? minutes = null, int? seconds = null)
     {
-        weeks = NullIfZero(weeks);
-        days = NullIfZero(days);
-        hours = NullIfZero(hours);
-        minutes = NullIfZero(minutes);
-        seconds = NullIfZero(seconds);
+        _weeks = weeks ?? 0;
+        _days = days ?? 0;
+        _hours = hours ?? 0;
+        _minutes = minutes ?? 0;
+        _seconds = seconds ?? 0;
 
-        var sign = GetSign(weeks) ?? GetSign(days) ?? GetSign(hours) ?? GetSign(minutes) ?? GetSign(seconds) ?? 1;
+        var sign = GetSign(_weeks) ?? GetSign(_days) ?? GetSign(_hours) ?? GetSign(_minutes) ?? GetSign(_seconds) ?? 1;
         if (
-            ((GetSign(weeks) ?? sign) != sign)
-            || ((GetSign(days) ?? sign) != sign)
-            || ((GetSign(hours) ?? sign) != sign)
-            || ((GetSign(minutes) ?? sign) != sign)
-            || ((GetSign(seconds) ?? sign) != sign))
+            ((GetSign(_weeks) ?? sign) != sign)
+            || ((GetSign(_days) ?? sign) != sign)
+            || ((GetSign(_hours) ?? sign) != sign)
+            || ((GetSign(_minutes) ?? sign) != sign)
+            || ((GetSign(_seconds) ?? sign) != sign))
         {
             throw new ArgumentException("All parts of a duration must have the same sign.");
         }
-
-        Weeks = weeks;
-        Days = days;
-        Hours = hours;
-        Minutes = minutes;
-        Seconds = seconds;
     }
 
     public static Duration FromPeriod(NodaTime.Period p)
@@ -53,11 +46,11 @@ public struct Duration
     {
         var b = new NodaTime.PeriodBuilder
         {
-            Weeks = Weeks ?? 0,
-            Days = Days ?? 0,
-            Hours = Hours ?? 0,
-            Minutes = Minutes ?? 0,
-            Seconds = Seconds ?? 0
+            Weeks = _weeks,
+            Days = _days,
+            Hours = _hours,
+            Minutes = _minutes,
+            Seconds = _seconds
         };
 
         return b.Build();
@@ -67,8 +60,8 @@ public struct Duration
     {
         var b = new NodaTime.PeriodBuilder
         {
-            Weeks = Weeks ?? 0,
-            Days = Days ?? 0,
+            Weeks = _weeks,
+            Days = _days,
         };
 
         return b.Build();
@@ -78,53 +71,59 @@ public struct Duration
     {
         var b = new NodaTime.PeriodBuilder
         {
-            Hours = Hours ?? 0,
-            Minutes = Minutes ?? 0,
-            Seconds = Seconds ?? 0,
+            Hours = _hours,
+            Minutes = _minutes,
+            Seconds = _seconds,
         };
 
         return b.Build().ToDuration();
     }
 
+    private readonly int _weeks;
+    private readonly int _days;
+    private readonly int _hours;
+    private readonly int _minutes;
+    private readonly int _seconds;
+
     /// <summary>
     /// Gets the number of weeks.
     /// </summary>
-    public int? Weeks { get; private set; }
+    public int? Weeks => _weeks == 0 ? null : _weeks;
 
     /// <summary>
     /// Gets the number of days.
     /// </summary>
-    public int? Days { get; private set; }
+    public int? Days => _days == 0 ? null : _days;
 
     /// <summary>
     /// Gets the number of hours.
     /// </summary>
-    public int? Hours { get; private set; }
+    public int? Hours => _hours == 0 ? null : _hours;
 
     /// <summary>
     /// Gets the number of minutes.
     /// </summary>
-    public int? Minutes { get; private set; }
+    public int? Minutes => _minutes == 0 ? null : _minutes;
 
     /// <summary>
     /// Gets the number of seconds.
     /// </summary>
-    public int? Seconds { get; private set; }
+    public int? Seconds => _seconds == 0 ? null : _seconds;
 
     /// <summary>
     /// Returns +1 if the duration is positive or zero, -1 if the duration is negative.
     /// </summary>
-    public int Sign => GetSign(Weeks) ?? GetSign(Days) ?? GetSign(Hours) ?? GetSign(Minutes) ?? GetSign(Seconds) ?? 1;
+    public int Sign => GetSign(_weeks) ?? GetSign(_days) ?? GetSign(_hours) ?? GetSign(_minutes) ?? GetSign(_seconds) ?? 1;
 
     /// <summary>
     /// Gets a value indicating whether this instance has a date component.
     /// </summary>
-    public bool HasDate => ((Weeks ?? 0) != 0) || ((Days ?? 0) != 0);
+    public bool HasDate => _weeks != 0 || _days != 0;
 
     /// <summary>
     /// Gets a value indicating whether this instance has a time component.
     /// </summary>
-    public bool HasTime => ((Hours ?? 0) != 0) || ((Minutes ?? 0) != 0) || ((Seconds ?? 0) != 0);
+    public bool HasTime => _hours != 0 || _minutes != 0 || _seconds != 0;
 
     /// <summary>
     /// Gets an instance representing a duration of zero.
@@ -184,7 +183,7 @@ public struct Duration
     public static Duration FromTimeSpanExact(TimeSpan t)
         // As a TimeSpan always refers to exact time, we specify days as part of the hours field,
         // because time is added as exact values rather than nominal according to RFC 5545.
-        => new Duration(hours: NullIfZero(t.Days * 24 + t.Hours), minutes: NullIfZero(t.Minutes), seconds: NullIfZero(t.Seconds));
+        => new Duration(hours: t.Days * 24 + t.Hours, minutes: t.Minutes, seconds: t.Seconds);
 
     /// <summary>
     /// Convert the instance to a <see cref="TimeSpan"/>, ignoring potential
@@ -197,36 +196,34 @@ public struct Duration
     /// nominal durations, use <see cref="ToTimeSpan"/>.
     /// </remarks>
     public TimeSpan ToTimeSpanUnspecified()
-        => new TimeSpan((Weeks ?? 0) * 7 + (Days ?? 0), Hours ?? 0, Minutes ?? 0, Seconds ?? 0);
+        => new TimeSpan(_weeks * 7 + _days, _hours, _minutes, _seconds);
 
     /// <summary>
     /// Gets a value indicating whether the duration is empty, that is, all fields are null.
     /// </summary>
     internal bool IsEmpty
-        => (Weeks == null)
-            && (Days == null)
-            && (Hours == null)
-            && (Minutes == null)
-            && (Seconds == null);
+        => _weeks == 0
+            && _days == 0
+            && _hours == 0
+            && _minutes == 0
+            && _seconds == 0;
 
     /// <summary>
     /// Returns a negated copy of the given instance.
     /// </summary>
     public static Duration operator -(Duration d) =>
-        new Duration(-d.Weeks, -d.Days, -d.Hours, -d.Minutes, -d.Seconds);
+        checked(new Duration(-d._weeks, -d._days, -d._hours, -d._minutes, -d._seconds));
 
     /// <inheritdoc/>
     public override string? ToString() => ToBasicIso();
 
-    private static int? GetSign(int? v) =>
+    private static int? GetSign(int v) =>
         v switch
         {
-            null => null,
-            >= 0 => 1,
+            0 => null,
+            > 0 => 1,
             < 0 => -1
         };
-
-    private static int? NullIfZero(int? v) => (v == 0) ? null : v;
 
 
     /// <summary>
@@ -373,29 +370,29 @@ public struct Duration
 
         result[written++] = 'P';
 
-        if (Weeks is { } weeks)
-            written += WriteInt(sign * weeks, 'W', result.Slice(written));
+        if (_weeks != 0)
+            written += WriteInt(Math.Abs((long)_weeks), 'W', result.Slice(written));
 
-        if (Days is { } days)
-            written += WriteInt(sign * days, 'D', result.Slice(written));
+        if (_days != 0)
+            written += WriteInt(Math.Abs((long)_days), 'D', result.Slice(written));
 
-        if (Hours != null || Minutes != null || Seconds != null)
+        if (_hours != 0 || _minutes != 0 || _seconds != 0)
         {
             result[written++] = 'T';
 
-            if (Hours is { } hours)
-                written += WriteInt(sign * hours, 'H', result.Slice(written));
+            if (_hours != 0)
+                written += WriteInt(Math.Abs((long)_hours), 'H', result.Slice(written));
 
-            if (Minutes is { } minutes)
-                written += WriteInt(sign * minutes, 'M', result.Slice(written));
+            if (_minutes != 0)
+                written += WriteInt(Math.Abs((long)_minutes), 'M', result.Slice(written));
 
-            if (Seconds is { } seconds)
-                written += WriteInt(sign * seconds, 'S', result.Slice(written));
+            if (_seconds != 0)
+                written += WriteInt(Math.Abs((long)_seconds), 'S', result.Slice(written));
         }
 
         return written;
 
-        static int WriteInt(int value, char unit, Span<char> buffer)
+        static int WriteInt(long value, char unit, Span<char> buffer)
         {
 #if NET
             if (!value.TryFormat(buffer, out var written, null, CultureInfo.InvariantCulture))

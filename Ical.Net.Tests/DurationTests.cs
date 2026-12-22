@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright ical.net project maintainers and contributors.
 // Licensed under the MIT license.
 //
@@ -71,6 +71,22 @@ public class DurationTests
     public void DurationZeroAndNullAreEqual()
     {
         Assert.That(Duration.FromSeconds(0), Is.EqualTo(Duration.Zero));
+    }
+
+    [Test]
+    public void DurationNegatingIntMinValueThrows()
+    {
+        var duration = Duration.FromSeconds(int.MinValue);
+
+        Assert.That(() => -duration, Throws.TypeOf<OverflowException>());
+    }
+
+    [Test]
+    public void DurationIntMinValueWritesMagnitude()
+    {
+        var duration = Duration.FromSeconds(int.MinValue);
+
+        Assert.That(duration.ToString(), Is.EqualTo("-PT2147483648S"));
     }
 
     [Test]
