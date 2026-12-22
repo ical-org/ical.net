@@ -476,4 +476,52 @@ public class RecurrenceTests_From_Issues
         var expected = new LocalDate(2026, 05, 01).AtStartOfDayInZone(start.Zone);
         Assert.That(result, Is.EqualTo(expected));
     }
+
+    // #1053: reject negative durations when evaluating, before the first MoveNext.
+    [TestCase("-PT1H")]
+    [TestCase("-P1D")]
+    [TestCase("-P1W")]
+    [TestCase("-P1DT1H")]
+    public void NegativeEventDurationIsRejectedBeforeEnumeratingOccurrences(string value)
+    {
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2026, 12, 31, 9, 0, 0, CalDateTime.UtcTzId),
+            Duration = DataTypes.Duration.Parse(value),
+        };
+
+        Assert.That(() => evt.GetOccurrences(DateTimeZone.Utc),
+            Throws.InvalidOperationException.With.Message.EqualTo("Duration must be non-negative."));
+    }
+
+    [Test]
+    public void NegativeTodoDurationIsRejectedBeforeCalculatingTheRecurrenceWindow()
+    {
+        var todo = new Todo
+        {
+            Start = new CalDateTime(2026, 12, 31, 9, 0, 0, CalDateTime.UtcTzId),
+            Duration = DataTypes.Duration.FromMinutes(-30),
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Daily),
+        };
+
+        // Subtracting a negative duration from MaxValue would overflow.
+        Assert.That(() => todo.GetOccurrences(DateTimeZone.Utc, Instant.MaxValue),
+            Throws.InvalidOperationException.With.Message.EqualTo("Duration must be non-negative."));
+    }
+
+    [Test]
+    public void ZeroDurationKeepsOccurrencesAtTheirStart()
+    {
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2026, 12, 31, 9, 0, 0, CalDateTime.UtcTzId),
+            Duration = DataTypes.Duration.Zero,
+            RecurrenceRule = new RecurrenceRule(FrequencyType.Daily) { Count = 2 },
+        };
+
+        var occurrences = evt.GetOccurrences(DateTimeZone.Utc).ToList();
+
+        Assert.That(occurrences, Has.Count.EqualTo(2));
+        Assert.That(occurrences.Select(o => o.End), Is.EqualTo(occurrences.Select(o => o.Start)));
+    }
 }

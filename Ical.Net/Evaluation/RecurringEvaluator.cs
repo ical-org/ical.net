@@ -162,6 +162,14 @@ internal abstract class RecurringEvaluator : IEvaluator
         return periods;
     }
 
+    protected static void ValidateDuration(DataTypes.Duration duration)
+    {
+        if (duration.Sign < 0)
+        {
+            throw new InvalidOperationException("Duration must be non-negative.");
+        }
+    }
+
     protected static void ValidateDtEndDuration(NodaTime.Duration duration)
     {
         if (duration < NodaTime.Duration.Zero)
