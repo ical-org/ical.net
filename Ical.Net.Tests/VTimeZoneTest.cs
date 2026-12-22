@@ -777,4 +777,80 @@ public class VTimeZoneTest(SerializerVersion serializerVersion)
 
         Assert.That(occurrencesWithVTimeZone, Is.EqualTo(occurrencesWithNodaTimeZone));
     }
+
+    [Test, Category("VTimeZone")]
+    public void VTimeZoneProperties()
+    {
+        var tz = new VTimeZone("Europe/Berlin")
+        {
+            Url = new Uri("http://example.com/tz")
+        };
+        tz.TzId = "europe/berlin";
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tz.TzId, Is.EqualTo("Europe/Berlin"));
+            Assert.That(tz.Url, Is.EqualTo(new Uri("http://example.com/tz")));
+            Assert.That(tz.Location, Is.EqualTo("Europe/Berlin"));
+            Assert.That(new VTimeZone(" ").TzId, Is.Null);
+        }
+
+        tz.TzId = "";
+        Assert.That(tz.Properties.Get<string>("TZID"), Is.Null);
+    }
+
+    [TestCase(2024)]
+    [TestCase(1896)]
+    [Category("VTimeZone")]
+    public void FromDateTimeZoneSupportsLeapDay(int year)
+    {
+        var tz = VTimeZone.FromDateTimeZone("Europe/Berlin", new DateTime(year, 2, 29), true);
+
+        Assert.That(tz.TimeZoneInfos, Is.Not.Empty);
+    }
+
+    [Test, Category("VTimeZone")]
+    public void FromLocalTimeZoneUsesSystemDefault()
+        => Assert.That(VTimeZone.FromLocalTimeZone().TzId, Is.EqualTo(DateTimeZoneProviders.Tzdb.GetSystemDefault().Id));
+
+    [Test, Category("VTimeZone")]
+    public void InvalidVTimeZoneCannotBeConverted()
+    {
+        var start = new CalDateTime(2000, 1, 1, 0, 0, 0);
+        VTimeZoneInfo Info(UtcOffset? from, UtcOffset? to, CalDateTime? dtStart)
+            => new("STANDARD") { OffsetFrom = from, OffsetTo = to, DtStart = dtStart };
+        VTimeZone Zone(VTimeZoneInfo info)
+        {
+            var tz = new VTimeZone("Custom");
+            tz.AddChild(info);
+            return tz;
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(() => new VTimeZone().ToDateTimeZone(), Throws.InvalidOperationException);
+            Assert.That(() => Zone(Info(null, new UtcOffset(TimeSpan.Zero), start)).ToDateTimeZone(), Throws.InvalidOperationException);
+            Assert.That(() => Zone(Info(new UtcOffset(TimeSpan.Zero), null, start)).ToDateTimeZone(), Throws.InvalidOperationException);
+            Assert.That(() => Zone(Info(new UtcOffset(TimeSpan.Zero), new UtcOffset(TimeSpan.Zero), null)).ToDateTimeZone(), Throws.InvalidOperationException);
+        }
+    }
+
+    [Test, Category("VTimeZone")]
+    public void TimeZoneProvidersResolveIdsAndDefaults()
+    {
+        var systemDefault = DateTimeZoneProviders.Tzdb.GetSystemDefault();
+        var combined = CalendarTimeZoneProviders.Combine(new Calendar().CreateTimeZoneProvider(), CalendarTimeZoneProviders.TzdbWithAliases);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CalendarTimeZoneProviders.TzdbWithAliases["/Europe/Berlin"].Id, Is.EqualTo("Europe/Berlin"));
+            Assert.That(CalendarTimeZoneProviders.TzdbWithAliasesIgnoreCase["/europe/berlin"].Id, Is.EqualTo("Europe/Berlin"));
+            Assert.That(CalendarTimeZoneProviders.TzdbWithAliases.GetSystemDefault(), Is.EqualTo(systemDefault));
+            Assert.That(CalendarTimeZoneProviders.TzdbWithAliasesIgnoreCase.GetSystemDefault(), Is.EqualTo(systemDefault));
+            Assert.That(CalendarTimeZoneProviders.TzdbWithAliasesIgnoreCase.VersionId, Is.EqualTo(DateTimeZoneProviders.Tzdb.VersionId));
+            Assert.That(CalendarTimeZoneProviders.TzdbWithAliasesIgnoreCase.Ids, Is.EqualTo(DateTimeZoneProviders.Tzdb.Ids));
+            Assert.That(combined.GetSystemDefault(), Is.EqualTo(systemDefault));
+            Assert.That(() => CalendarTimeZoneProviders.Combine(new Calendar().CreateTimeZoneProvider()).GetSystemDefault(), Throws.TypeOf<DateTimeZoneNotFoundException>());
+        }
+    }
 }
