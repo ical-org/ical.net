@@ -238,6 +238,18 @@ public class ProgramTest(SerializerVersion serializerVersion)
     }
 
     [Test]
+    public void MergeSkipsTimeZonesWithExistingTzId()
+    {
+        var target = CreateCalendarWithCustomTimeZone();
+        var source = CreateCalendarWithCustomTimeZone();
+        source.AddTimeZone("America/New_York");
+
+        target.MergeWith(source);
+
+        Assert.That(target.TimeZones.Select(x => x.TzId), Is.EqualTo(new[] { "Custom", "America/New_York" }));
+    }
+
+    [Test]
     public void MergeKeepsRevisionsWithinMergedCalendar()
     {
         var recurrenceId = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z"));

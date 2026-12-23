@@ -390,7 +390,7 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
                     this.AddChild(child);
                 }
             }
-            else
+            else if (child is not VTimeZone timeZone || TimeZones.All(x => x.TzId != timeZone.TzId))
             {
                 this.AddChild(child);
             }
