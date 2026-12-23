@@ -167,6 +167,52 @@ public class ProgramTest(SerializerVersion serializerVersion)
     }
 
     [Test]
+    public void MergeResolvesRecurrenceIdsWithCalendarTimeZones()
+    {
+        var target = new Calendar();
+        target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z")) });
+
+        var source = Calendar.Load("""
+            BEGIN:VCALENDAR
+            BEGIN:VTIMEZONE
+            TZID:Custom
+            BEGIN:STANDARD
+            DTSTART:19700101T000000
+            TZOFFSETFROM:+0200
+            TZOFFSETTO:+0200
+            END:STANDARD
+            END:VTIMEZONE
+            BEGIN:VEVENT
+            UID:1
+            RECURRENCE-ID;TZID=Custom:20250101T110000
+            END:VEVENT
+            END:VCALENDAR
+            """)!;
+
+        target.MergeWith(source);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(target.Events, Has.Count.EqualTo(1));
+            Assert.That(target.TimeZoneProvider.GetZoneOrNull("Custom"), Is.Not.Null);
+        }
+    }
+
+    [Test]
+    public void MergeResolvesRecurrenceIdsWithConfiguredTimeZoneProvider()
+    {
+        var target = new Calendar();
+        target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z")) });
+
+        var source = new Calendar { TimeZoneProvider = CalendarTimeZoneProviders.TzdbWithAliasesIgnoreCase };
+        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T040000", "america/new_york")) });
+
+        target.MergeWith(source);
+
+        Assert.That(target.Events, Has.Count.EqualTo(1));
+    }
+
+    [Test]
     public void SystemTimeZone3()
     {
         // Per Jon Udell's test, we should be able to get all
