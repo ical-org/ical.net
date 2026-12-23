@@ -166,13 +166,8 @@ public class ProgramTest(SerializerVersion serializerVersion)
         Assert.That(target.Events, Has.Count.EqualTo(expectedCount));
     }
 
-    [Test]
-    public void MergeResolvesRecurrenceIdsWithCalendarTimeZones()
-    {
-        var target = new Calendar();
-        target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z")) });
-
-        var source = Calendar.Load("""
+    private static Calendar CreateCalendarWithCustomTimeZone()
+        => Calendar.Load("""
             BEGIN:VCALENDAR
             BEGIN:VTIMEZONE
             TZID:Custom
@@ -188,6 +183,50 @@ public class ProgramTest(SerializerVersion serializerVersion)
             END:VEVENT
             END:VCALENDAR
             """)!;
+
+    [Test]
+    public void MergeResolvesRecurrenceIdsWithCalendarTimeZones()
+    {
+        var target = new Calendar();
+        target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z")) });
+
+        var source = CreateCalendarWithCustomTimeZone();
+
+        target.MergeWith(source);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(target.Events, Has.Count.EqualTo(1));
+            Assert.That(target.TimeZoneProvider.GetZoneOrNull("Custom"), Is.Not.Null);
+        }
+    }
+
+    [Test]
+    public void MergeResolvesRecurrenceIdsWithTimeZonesOfOtherCalendar([Values] bool targetDefinesTimeZone)
+    {
+        var target = CreateCalendarWithCustomTimeZone();
+        var source = CreateCalendarWithCustomTimeZone();
+        var undefined = targetDefinesTimeZone ? source : target;
+        undefined.RemoveChild(undefined.TimeZones.Single());
+
+        target.MergeWith(source);
+
+        Assert.That(target.Events, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void MergeIgnoresPreviouslyCachedTimeZones()
+    {
+        var target = new Calendar();
+        Assert.That(target.TimeZoneProvider.GetZoneOrNull("Custom"), Is.Null);
+
+        foreach (var child in CreateCalendarWithCustomTimeZone().Children)
+        {
+            target.AddChild(child);
+        }
+
+        var source = new Calendar();
+        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z")) });
 
         target.MergeWith(source);
 
