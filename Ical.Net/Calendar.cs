@@ -376,11 +376,13 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
             Properties.Add(p);
         }
 
+        var existingKeys = new HashSet<(string?, RecurrenceRange?, object?)>(UniqueComponents.Select(GetMergeKey));
+
         foreach (var child in c.Children)
         {
             if (child is IUniqueComponent component)
             {
-                if (component.Uid != null && !ContainsUniqueComponent(component))
+                if (component.Uid != null && existingKeys.Add(GetMergeKey(component)))
                 {
                     this.AddChild(child);
                 }
@@ -392,15 +394,21 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
         }
     }
 
-    private bool ContainsUniqueComponent(IUniqueComponent component)
+    private static (string? Uid, RecurrenceRange? Range, object? Start) GetMergeKey(IUniqueComponent component)
     {
         var recurrenceId = (component as IRecurrable)?.RecurrenceIdentifier;
+        var start = recurrenceId?.StartTime;
 
-        return UniqueComponents.Any(c =>
-            string.Equals(c.Uid, component.Uid, StringComparison.Ordinal)
-            && (c as IRecurrable)?.RecurrenceIdentifier is var otherId
-            && Equals(otherId?.StartTime, recurrenceId?.StartTime)
-            && otherId?.Range == recurrenceId?.Range);
+        // Calendar.TimeZoneProvider caches the VTIMEZONEs on first access, so
+        // using it here could hide time zones that are added by the merge.
+        var zone = start?.TzId is { } tzId
+            ? CalendarTimeZoneProviders.TzdbWithAliases.GetZoneOrNull(tzId)
+            : null;
+
+        // Floating values and unknown time zones have no instant to compare
+        return (component.Uid, recurrenceId?.Range, zone is null
+            ? start
+            : start!.ToZonedDateTime(CalendarTimeZoneProviders.TzdbWithAliases).ToInstant());
     }
 
     public virtual FreeBusy? GetFreeBusy(DateTimeZone timeZone, FreeBusy freeBusyRequest) => CalendarComponents.FreeBusy.Create(this, timeZone, freeBusyRequest);

@@ -148,6 +148,24 @@ public class ProgramTest(SerializerVersion serializerVersion)
         }
     }
 
+    [TestCase("20250101T090000Z", "America/New_York", "20250101T040000", 1)]
+    [TestCase("20250101T090000Z", "America/New_York", "20250101T090000", 2)]
+    [TestCase("20250101T090000Z", null, "20250101T090000", 2)]
+    [TestCase("20250101T000000Z", null, "20250101", 2)]
+    [TestCase("20250101T090000Z", "Unknown/Zone", "20250101T090000", 2)]
+    public void MergeComparesRecurrenceIdsByInstant(string existing, string? tzId, string incoming, int expectedCount)
+    {
+        var target = new Calendar();
+        target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime(existing)) });
+
+        var source = new Calendar();
+        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime(incoming, tzId)) });
+
+        target.MergeWith(source);
+
+        Assert.That(target.Events, Has.Count.EqualTo(expectedCount));
+    }
+
     [Test]
     public void SystemTimeZone3()
     {
