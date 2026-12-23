@@ -385,7 +385,7 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
         {
             if (child is IUniqueComponent component)
             {
-                if (component.Uid != null && existingKeys.Add(GetMergeKey(component, timeZones)))
+                if (component.Uid != null && !existingKeys.Contains(GetMergeKey(component, timeZones)))
                 {
                     this.AddChild(child);
                 }

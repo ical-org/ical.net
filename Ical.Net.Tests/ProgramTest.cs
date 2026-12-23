@@ -238,6 +238,21 @@ public class ProgramTest(SerializerVersion serializerVersion)
     }
 
     [Test]
+    public void MergeKeepsRevisionsWithinMergedCalendar()
+    {
+        var recurrenceId = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z"));
+        var source = new Calendar();
+        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = recurrenceId, Sequence = 1 });
+        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = recurrenceId, Sequence = 2 });
+
+        var target = new Calendar();
+        target.MergeWith(source);
+        target.MergeWith(source);
+
+        Assert.That(target.Events.Select(e => e.Sequence), Is.EqualTo(new[] { 1, 2 }));
+    }
+
+    [Test]
     public void MergeResolvesRecurrenceIdsWithConfiguredTimeZoneProvider()
     {
         var target = new Calendar();
