@@ -75,6 +75,39 @@ public class DurationTests
     }
 
     [Test]
+    public void DurationPropertiesReturnComponents()
+    {
+        var duration = new Duration(weeks: 1, days: 2, hours: 3, minutes: 4, seconds: 5);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(duration.Weeks, Is.EqualTo(1));
+            Assert.That(duration.Days, Is.EqualTo(2));
+            Assert.That(duration.Hours, Is.EqualTo(3));
+            Assert.That(duration.Minutes, Is.EqualTo(4));
+            Assert.That(duration.Seconds, Is.EqualTo(5));
+            Assert.That(duration.HasDate, Is.True);
+        }
+    }
+
+    [Test]
+    public void DurationZeroPropertiesAreNullAndHasNoDate()
+    {
+        var duration = Duration.Zero;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(duration.Weeks, Is.Null);
+            Assert.That(duration.Days, Is.Null);
+            Assert.That(duration.Hours, Is.Null);
+            Assert.That(duration.Minutes, Is.Null);
+            Assert.That(duration.Seconds, Is.Null);
+            Assert.That(duration.HasDate, Is.False);
+            Assert.That(duration.HasTime, Is.False);
+        }
+    }
+
+    [Test]
     public void DurationZeroAndNullAreEqual()
     {
         Assert.That(Duration.FromSeconds(0), Is.EqualTo(Duration.Zero));
