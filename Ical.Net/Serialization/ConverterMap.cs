@@ -23,7 +23,8 @@ internal static class ConverterMap
         }
 
         // Property name is unknown. Treat value as a single text value.
-        // The VALUE parameter will not change the parsed value type.
+        // The VALUE parameter will not change the parsed value type, but
+        // values other than TEXT are kept as they are.
         return objectToStringConverter;
     }
 
