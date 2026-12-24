@@ -6,6 +6,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.Serialization;
 using System.Text;
 using Ical.Net.CalendarComponents;
 using Ical.Net.DataTypes;
@@ -427,6 +428,50 @@ public class SerializationTests2
         var cal = CalendarSerializer.Deserialize<Calendar>(ics);
 
         Assert.That(cal.Events[0]!.Status, Is.EqualTo(EventStatus.Confirmed));
+    }
+
+    [TestCase("mailto:bob@example.com", "mailto:bob@example.com")]
+    [TestCase("MAILTO:bob@example.com", "MAILTO:bob@example.com")]
+    [TestCase("bob@example.com", "mailto:bob@example.com")]
+    [TestCase("urn:uuid:4f2a1b3c-0000-1111-2222-333344445555", "urn:uuid:4f2a1b3c-0000-1111-2222-333344445555")]
+    [TestCase("https://example.com/u/bob", "https://example.com/u/bob")]
+    [TestCase("/principals/users/bob/", "mailto:/principals/users/bob/")]
+    public void CalAddressSchemeIsPreserved(string address, string expected)
+    {
+        // RFC 5545 - Section 3.3.3
+        var ics = $"""
+            BEGIN:VEVENT
+            UID:uid1@example.com
+            ORGANIZER:{address}
+            ATTENDEE:{address}
+            SUMMARY:Test
+            END:VEVENT
+            """;
+
+        var ev = CalendarSerializer.Deserialize<CalendarEvent>(ics);
+        var serialized = CalendarSerializer.Serialize(ev);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ev.Organizer!.Value!.OriginalString, Is.EqualTo(expected));
+            Assert.That(ev.Attendees[0].Value!.OriginalString, Is.EqualTo(expected));
+            Assert.That(ev.Summary, Is.EqualTo("Test"));
+            Assert.That(serialized, Does.Contain("ORGANIZER:" + expected + SerializationConstants.LineBreak));
+            Assert.That(serialized, Does.Contain("ATTENDEE:" + expected + SerializationConstants.LineBreak));
+        }
+    }
+
+    [TestCase("ORGANIZER")]
+    [TestCase("ATTENDEE")]
+    public void InvalidCalAddressThrows(string property)
+    {
+        var ics = $"""
+            BEGIN:VEVENT
+            {property}:http://[
+            END:VEVENT
+            """;
+
+        Assert.That(() => CalendarSerializer.Deserialize<CalendarEvent>(ics), Throws.TypeOf<SerializationException>());
     }
 
     [Test]
