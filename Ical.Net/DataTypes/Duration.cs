@@ -196,7 +196,7 @@ public readonly struct Duration
     /// nominal durations, use <see cref="ToTimeSpan"/>.
     /// </remarks>
     public TimeSpan ToTimeSpanUnspecified()
-        => new TimeSpan(_weeks * 7 + _days, _hours, _minutes, _seconds);
+        => new TimeSpan(checked(_weeks * 7 + _days), _hours, _minutes, _seconds);
 
     /// <summary>
     /// Returns true when all date and time fields are zero.

@@ -48,6 +48,13 @@ public class DurationTests
     }
 
     [Test]
+    public void DurationToTimeSpanUnspecifiedThrowsWhenDayCountOverflows()
+    {
+        Assert.That(() => new Duration(weeks: 613_566_757).ToTimeSpanUnspecified(), Throws.TypeOf<OverflowException>());
+        Assert.That(() => new Duration(weeks: 306_783_378, days: 2).ToTimeSpanUnspecified(), Throws.TypeOf<OverflowException>());
+    }
+
+    [Test]
     public void DurationNegatesValues()
     {
         var a = new Duration(1, 2, 3, 4, 5);
