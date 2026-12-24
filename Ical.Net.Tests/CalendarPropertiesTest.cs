@@ -111,6 +111,8 @@ public class CalendarPropertiesTest(SerializerVersion serializerVersion)
     {
         var property = new CalendarProperty("X-A") { Value = "a" };
         property.Value = "b";
+        Assert.That(property.Values, Is.EqualTo(new[] { "b" }));
+
         property.SetValue("c");
         property.CopyFrom(new Trigger());
 

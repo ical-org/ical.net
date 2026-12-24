@@ -80,5 +80,5 @@ public class TextUtilTests
 
     [Test]
     public void ContainsUsesStringComparison()
-        => Assert.That("Hello".Contains("ELL", System.StringComparison.OrdinalIgnoreCase), Is.True);
+        => Assert.That(TextUtil.Contains("Hello", "ELL", System.StringComparison.OrdinalIgnoreCase), Is.True);
 }
