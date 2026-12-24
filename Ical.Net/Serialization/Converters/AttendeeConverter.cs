@@ -17,15 +17,9 @@ internal class AttendeeConverter : CalendarPropertyConverter<object>
     {
         var value = reader.GetRawStringValue();
 
-        // Prepend "mailto:" if necessary
-        if (!value.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
-        {
-            value = "mailto:" + value;
-        }
-
         try
         {
-            return new Attendee(new Uri(value));
+            return new Attendee(CalAddress.ToUri(value));
         }
         catch (UriFormatException ex)
         {
