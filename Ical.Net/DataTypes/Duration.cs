@@ -199,7 +199,7 @@ public readonly struct Duration
         => new TimeSpan(_weeks * 7 + _days, _hours, _minutes, _seconds);
 
     /// <summary>
-    /// Gets a value indicating whether the duration is empty, that is, all fields are null.
+    /// Returns true when all date and time fields are zero.
     /// </summary>
     internal bool IsEmpty
         => _weeks == 0
