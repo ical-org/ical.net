@@ -97,11 +97,15 @@ internal class CollectionHelpersTests
             Assert.That(CollectionHelpers.GetHashCode<int>(null), Is.Zero);
             Assert.That(CollectionHelpers.Equals(list, list), Is.True);
             Assert.That(CollectionHelpers.Equals(list, null), Is.False);
+            Assert.That(CollectionHelpers.Equals(list, [2, 1]), Is.True);
             Assert.That(CollectionHelpers.Equals(list, [2, 1], orderSignificant: true), Is.False);
             Assert.That(CollectionHelpers.Equals(list, [1, 2], orderSignificant: true), Is.True);
-            Assert.That(CollectionHelpers.OrderedMergeMany(new List<IEnumerable<int>>()), Is.Empty);
         }
     }
+
+    [Test]
+    public void OrderedMergeManyWithoutSequencesIsEmpty()
+        => Assert.That(CollectionHelpers.OrderedMergeMany(new List<IEnumerable<int>>()), Is.Empty);
 
     [Test]
     public void CatchHandlesExceptionsAndCompletes()

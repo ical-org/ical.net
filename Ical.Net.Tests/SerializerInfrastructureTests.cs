@@ -78,7 +78,7 @@ public class SerializerInfrastructureTests
     [Test]
     public void SerializerBaseServicesAndStreams()
     {
-        var serializer = new IntegerSerializer();
+        var serializer = new IntegerSerializer(new SerializationContext());
         serializer.SetService("name", "value");
         serializer.SetService(new StringBuilder());
 
@@ -92,7 +92,11 @@ public class SerializerInfrastructureTests
         serializer.RemoveService("name");
         serializer.RemoveService(typeof(StringBuilder));
 
-        Assert.That(() => serializer.GetService("name"), Throws.ArgumentException);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(() => serializer.GetService("name"), Throws.ArgumentException);
+            Assert.That(() => serializer.GetService(typeof(StringBuilder)), Throws.ArgumentException);
+        }
     }
 
     [Test]
@@ -104,7 +108,7 @@ public class SerializerInfrastructureTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(new CalendarSerializer(calendar).SerializeToString(), Does.StartWith("BEGIN:VCALENDAR"));
+            Assert.That(new CalendarSerializer(calendar).SerializeToString(), Does.StartWith("BEGIN:VCALENDAR").And.Contain("BEGIN:VEVENT"));
             Assert.That(new CalendarSerializer().Deserialize(new StringReader("")), Is.Null);
             Assert.That(componentSerializer.TargetType, Is.EqualTo(typeof(CalendarComponent)));
             Assert.That(componentSerializer.SerializeToString("x"), Is.Null);

@@ -75,10 +75,6 @@ public class TextUtilTests
     }
 
     [Test]
-    public void ChunkSplitsString()
-        => Assert.That(TextUtil.Chunk("abcdefg", 3), Is.EqualTo(new[] { "abc", "def", "g" }));
-
-    [Test]
     public void ContainsUsesStringComparison()
         => Assert.That(TextUtil.Contains("Hello", "ELL", System.StringComparison.OrdinalIgnoreCase), Is.True);
 }

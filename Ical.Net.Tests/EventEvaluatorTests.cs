@@ -28,13 +28,9 @@ public class EventEvaluatorTests
             RecurrenceRule = new("FREQ=DAILY;COUNT=2")
         };
 
-        var occurrences = Occurrences(evt);
+        var hours = Occurrences(evt).Select(o => (o.End.ToInstant() - o.Start.ToInstant()).TotalHours);
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(occurrences, Has.Length.EqualTo(2));
-            Assert.That((occurrences[0].End.ToInstant() - occurrences[0].Start.ToInstant()).TotalHours, Is.EqualTo(12));
-        }
+        Assert.That(hours, Is.EqualTo(new[] { 12, 12 }));
     }
 
     [Test]
@@ -53,8 +49,8 @@ public class EventEvaluatorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(() => Occurrences(timed), Throws.InvalidOperationException);
-            Assert.That(() => Occurrences(dateOnly), Throws.InvalidOperationException);
+            Assert.That(() => Occurrences(timed), Throws.InvalidOperationException.With.Message.EqualTo("DtEnd is before DtStart"));
+            Assert.That(() => Occurrences(dateOnly), Throws.InvalidOperationException.With.Message.EqualTo("DtEnd is before DtStart"));
         }
     }
 
