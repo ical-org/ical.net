@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright ical.net project maintainers and contributors.
 // Licensed under the MIT license.
 //
@@ -48,6 +48,13 @@ public class DurationTests
     }
 
     [Test]
+    public void DurationToTimeSpanUnspecifiedThrowsWhenDayCountOverflows()
+    {
+        Assert.That(() => new Duration(weeks: 613_566_757).ToTimeSpanUnspecified(), Throws.TypeOf<OverflowException>());
+        Assert.That(() => new Duration(weeks: 306_783_378, days: 2).ToTimeSpanUnspecified(), Throws.TypeOf<OverflowException>());
+    }
+
+    [Test]
     public void DurationNegatesValues()
     {
         var a = new Duration(1, 2, 3, 4, 5);
@@ -68,9 +75,58 @@ public class DurationTests
     }
 
     [Test]
+    public void DurationPropertiesReturnComponents()
+    {
+        var duration = new Duration(weeks: 1, days: 2, hours: 3, minutes: 4, seconds: 5);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(duration.Weeks, Is.EqualTo(1));
+            Assert.That(duration.Days, Is.EqualTo(2));
+            Assert.That(duration.Hours, Is.EqualTo(3));
+            Assert.That(duration.Minutes, Is.EqualTo(4));
+            Assert.That(duration.Seconds, Is.EqualTo(5));
+            Assert.That(duration.HasDate, Is.True);
+        }
+    }
+
+    [Test]
+    public void DurationZeroPropertiesAreNullAndHasNoDate()
+    {
+        var duration = Duration.Zero;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(duration.Weeks, Is.Null);
+            Assert.That(duration.Days, Is.Null);
+            Assert.That(duration.Hours, Is.Null);
+            Assert.That(duration.Minutes, Is.Null);
+            Assert.That(duration.Seconds, Is.Null);
+            Assert.That(duration.HasDate, Is.False);
+            Assert.That(duration.HasTime, Is.False);
+        }
+    }
+
+    [Test]
     public void DurationZeroAndNullAreEqual()
     {
         Assert.That(Duration.FromSeconds(0), Is.EqualTo(Duration.Zero));
+    }
+
+    [Test]
+    public void DurationNegatingIntMinValueThrows()
+    {
+        var duration = Duration.FromSeconds(int.MinValue);
+
+        Assert.That(() => -duration, Throws.TypeOf<OverflowException>());
+    }
+
+    [Test]
+    public void DurationIntMinValueWritesMagnitude()
+    {
+        var duration = Duration.FromSeconds(int.MinValue);
+
+        Assert.That(duration.ToString(), Is.EqualTo("-PT2147483648S"));
     }
 
     [Test]
