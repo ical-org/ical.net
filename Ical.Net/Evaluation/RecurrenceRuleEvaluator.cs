@@ -549,6 +549,9 @@ internal sealed class RecurrenceRuleEvaluator
                 if (MatchesByDayOfMonth(weekDay, value.Date))
                 {
                     yield return value;
+
+                    // Multiple BYDAY values can match the same day
+                    break;
                 }
             }
         }
@@ -602,6 +605,9 @@ internal sealed class RecurrenceRuleEvaluator
                 if (MatchesByDayOfYear(weekDay, value.Date))
                 {
                     yield return value;
+
+                    // Multiple BYDAY values can match the same day
+                    break;
                 }
             }
         }
