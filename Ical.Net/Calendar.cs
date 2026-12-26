@@ -376,20 +376,43 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
             Properties.Add(p);
         }
 
+        // Either calendar may use time zones that only the other one defines
+        var timeZones = new Lazy<IDateTimeZoneProvider>(() => CalendarTimeZoneProviders
+            .Combine(GetUncachedTimeZoneProvider(), c.GetUncachedTimeZoneProvider()));
+        var existingKeys = new HashSet<(string?, RecurrenceRange?, object?)>(UniqueComponents.Select(x => GetMergeKey(x, timeZones)));
+
         foreach (var child in c.Children)
         {
             if (child is IUniqueComponent component)
             {
-                if (component.Uid != null && !UniqueComponents.ContainsKey(component.Uid))
+                if (component.Uid != null && !existingKeys.Contains(GetMergeKey(component, timeZones)))
                 {
                     this.AddChild(child);
                 }
             }
-            else
+            else if (child is not VTimeZone timeZone || TimeZones.All(x => x.TzId != timeZone.TzId))
             {
                 this.AddChild(child);
             }
         }
+
+        // The cached default provider does not know the merged VTIMEZONEs
+        lock (_timeZoneProviderLock) { _defaultTimeZoneProvider = null; }
+    }
+
+    private static (string? Uid, RecurrenceRange? Range, object? Start) GetMergeKey(
+        IUniqueComponent component,
+        Lazy<IDateTimeZoneProvider> timeZones)
+    {
+        var recurrenceId = (component as IRecurrable)?.RecurrenceIdentifier;
+        var start = recurrenceId?.StartTime;
+
+        var zone = start?.TzId is { } tzId ? timeZones.Value.GetZoneOrNull(tzId) : null;
+
+        // Floating values and unknown time zones have no instant to compare
+        return (component.Uid, recurrenceId?.Range, zone is null
+            ? start
+            : start!.ToZonedDateTime(timeZones.Value).ToInstant());
     }
 
     public virtual FreeBusy? GetFreeBusy(DateTimeZone timeZone, FreeBusy freeBusyRequest) => CalendarComponents.FreeBusy.Create(this, timeZone, freeBusyRequest);
@@ -448,6 +471,9 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
     private readonly object _timeZoneProviderLock = new();
 #endif
 
+    private IDateTimeZoneProvider? _configuredTimeZoneProvider;
+    private IDateTimeZoneProvider? _defaultTimeZoneProvider;
+
     /// <summary>
     /// The <see cref="IDateTimeZoneProvider"/> used during evaluation of
     /// components within this calendar. The default provider is
@@ -460,13 +486,31 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
         {
             lock (_timeZoneProviderLock)
             {
-                return field ??= CalendarTimeZoneProviders
-                    .Combine(CalendarTimeZoneProviders.TzdbWithAliases, CreateTimeZoneProvider());
+                return _configuredTimeZoneProvider ?? (_defaultTimeZoneProvider ??= CreateDefaultTimeZoneProvider());
             }
         }
         set
         {
-            lock (_timeZoneProviderLock) { field = value; }
+            lock (_timeZoneProviderLock)
+            {
+                _configuredTimeZoneProvider = value;
+                _defaultTimeZoneProvider = null;
+            }
+        }
+    }
+
+    private IDateTimeZoneProvider CreateDefaultTimeZoneProvider()
+        => CalendarTimeZoneProviders.Combine(CalendarTimeZoneProviders.TzdbWithAliases, CreateTimeZoneProvider());
+
+    /// <summary>
+    /// Gets the configured provider, or a new default provider that knows all
+    /// current VTIMEZONEs. The cached one only knows those present when it was created.
+    /// </summary>
+    private IDateTimeZoneProvider GetUncachedTimeZoneProvider()
+    {
+        lock (_timeZoneProviderLock)
+        {
+            return _configuredTimeZoneProvider ?? CreateDefaultTimeZoneProvider();
         }
     }
 
