@@ -60,7 +60,7 @@ internal class GroupedValueListProxy<TGroup, TInterface, TItem, TOriginalValue, 
     private void IterateValues(Func<IValueObject<TOriginalValue>, int, int, bool> action)
     {
         var i = 0;
-        foreach (var obj in _realObject)
+        foreach (var obj in Items)
         {
             // Get the number of items of the target value i this object
             var count = obj.Values.OfType<TNewValue>().Count();
@@ -164,12 +164,21 @@ internal class GroupedValueListProxy<TGroup, TInterface, TItem, TOriginalValue, 
 
     public virtual void Insert(int index, TNewValue item)
     {
+        if (index == Count)
+        {
+            if (Items.LastOrDefault() is { } last)
+                last.AddValue((TOriginalValue) (object) item);
+            else
+                Add(item);
+            return;
+        }
+
         IterateValues((o, i, count) =>
         {
             var value = (TOriginalValue) (object) item;
 
             // Determine if this index is found within this object
-            if (index < i || index >= count)
+            if (index < i || index >= i + count)
             {
                 return true;
             }
@@ -189,7 +198,7 @@ internal class GroupedValueListProxy<TGroup, TInterface, TItem, TOriginalValue, 
         IterateValues((o, i, count) =>
         {
             // Determine if this index is found within this object
-            if (index < i || index >= count) return true;
+            if (index < i || index >= i + count) return true;
             // Convert the items to a list
             var items = o.Values!.ToList();
             // Remove the item at the relative index within the list
