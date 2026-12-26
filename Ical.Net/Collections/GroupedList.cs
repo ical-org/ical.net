@@ -103,7 +103,7 @@ public class GroupedList<TGroup, TItem> :
         _lists.Clear();
     }
 
-    public virtual bool ContainsKey(TGroup group) => _dictionary.ContainsKey(group);
+    public virtual bool ContainsKey(TGroup group) => _dictionary.TryGetValue(group, out var list) && list.Count > 0;
 
     public virtual int Count => _lists.Sum(list => list.Count);
 

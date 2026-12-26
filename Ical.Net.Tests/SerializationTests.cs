@@ -684,4 +684,27 @@ public class SerializationTests(SerializerVersion serializerVersion)
         var roundTripped = _serializerSwitch.Deserialize<Calendar>(result).Events[0]!.Categories.ToList();
         Assert.That(roundTripped, Is.EqualTo(categories));
     }
+
+    [Test]
+    public void DurationIsSerializedAfterEndIsRemoved()
+    {
+        var evt = new CalendarEvent
+        {
+            Start = new CalDateTime(2025, 1, 1, 9, 0, 0),
+            End = new CalDateTime(2025, 1, 1, 10, 0, 0)
+        };
+        evt.End = null;
+        evt.Duration = Duration.FromHours(2);
+        var cal = new Calendar();
+        cal.Events.Add(evt);
+
+        var serialized = _serializerSwitch.Serialize(cal);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(serialized, Does.Contain("DURATION:PT2H"));
+            Assert.That(serialized, Does.Not.Contain("DTEND"));
+            Assert.That(evt.Properties.ContainsKey("DTEND"), Is.False);
+        }
+    }
 }
