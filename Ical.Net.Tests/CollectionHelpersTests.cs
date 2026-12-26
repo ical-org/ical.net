@@ -86,4 +86,44 @@ internal class CollectionHelpersTests
 
         Assert.That(result, Is.EqualTo(new[] { (1, "a"), (1, "b"), (2, "a") }));
     }
+
+    [Test]
+    public void EqualsAndHashCodeHandleEdgeCases()
+    {
+        var list = new List<int> { 1, 2 };
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(CollectionHelpers.GetHashCode<int>(null), Is.Zero);
+            Assert.That(CollectionHelpers.Equals(list, list), Is.True);
+            Assert.That(CollectionHelpers.Equals(list, null), Is.False);
+            Assert.That(CollectionHelpers.Equals(list, [2, 1]), Is.True);
+            Assert.That(CollectionHelpers.Equals(list, [2, 1], orderSignificant: true), Is.False);
+            Assert.That(CollectionHelpers.Equals(list, [1, 2], orderSignificant: true), Is.True);
+        }
+    }
+
+    [Test]
+    public void OrderedMergeManyWithoutSequencesIsEmpty()
+        => Assert.That(CollectionHelpers.OrderedMergeMany(new List<IEnumerable<int>>()), Is.Empty);
+
+    [Test]
+    public void CatchHandlesExceptionsAndCompletes()
+    {
+        static IEnumerable<int> Throwing()
+        {
+            yield return 1;
+            throw new InvalidOperationException();
+        }
+
+        var handled = false;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(new[] { 1, 2 }.Catch<int, InvalidOperationException>(_ => handled = true), Is.EqualTo(new[] { 1, 2 }));
+            Assert.That(handled, Is.False);
+            Assert.That(Throwing().Catch<int, InvalidOperationException>(_ => handled = true), Is.EqualTo(new[] { 1 }));
+            Assert.That(handled, Is.True);
+        }
+    }
 }
