@@ -6,6 +6,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using Ical.Net.DataTypes;
 
 namespace Ical.Net;
@@ -33,11 +34,16 @@ namespace Ical.Net;
 public class CalendarProperty : CalendarObject, ICalendarProperty
 {
     private readonly List<object?> _values = new List<object?>();
+    private IParameterCollection? _parameters;
 
     /// <summary>
     /// Returns a list of parameters that are associated with the iCalendar object.
     /// </summary>
-    public virtual IParameterCollection Parameters { get; protected set; } = new ParameterList();
+    public virtual IParameterCollection Parameters
+    {
+        get => LazyInitializer.EnsureInitialized(ref _parameters, () => new ParameterList())!;
+        protected set => _parameters = value;
+    }
 
     public CalendarProperty() { }
 
@@ -75,12 +81,17 @@ public class CalendarProperty : CalendarObject, ICalendarProperty
             return;
         }
 
-        Parameters = new ParameterList();
-        foreach (var parameter in p.Parameters)
+        _parameters = null;
+        var parameters = p is CalendarProperty calendarProperty ? calendarProperty._parameters : p.Parameters;
+        if (parameters?.Count > 0)
         {
-            Parameters.Add(parameter.Copy<CalendarParameter>()!);
+            Parameters = new ParameterList();
+            foreach (var parameter in parameters)
+            {
+                Parameters.Add(parameter.Copy<CalendarParameter>()!);
+            }
+            Parameters.SetParent(this);
         }
-        Parameters.SetParent(this);
 
         SetValue(p.Values);
         foreach (var value in Values.OfType<ICalendarDataType>())
