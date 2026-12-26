@@ -73,4 +73,8 @@ public class TextUtilTests
             .Returns(multiByteString210OctetsReturns)
             .SetName("String with multi-byte characters exceeding 75 octets is folded correctly");
     }
+
+    [Test]
+    public void ContainsUsesStringComparison()
+        => Assert.That(TextUtil.Contains("Hello", "ELL", System.StringComparison.OrdinalIgnoreCase), Is.True);
 }

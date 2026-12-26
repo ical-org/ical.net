@@ -105,4 +105,29 @@ public class CalendarPropertiesTest(SerializerVersion serializerVersion)
         var property = new CalendarProperty();
         Assert.DoesNotThrow(() => property.SetValue(null));
     }
+
+    [Test]
+    public void PropertyValueSetterReplacesFirstValue()
+    {
+        var property = new CalendarProperty("X-A", "a");
+        property.AddValue("z");
+
+        property.Value = "b";
+        Assert.That(property.Values, Is.EqualTo(new[] { "b", "z" }));
+
+        property.SetValue("c");
+        Assert.That(property.Values, Is.EqualTo(new[] { "c", "z" }));
+
+        property.Value = null;
+        Assert.That(property.Values, Is.Empty);
+    }
+
+    [Test]
+    public void PropertyCopyFromIgnoresOtherTypes()
+    {
+        var property = new CalendarProperty("X-A", "a");
+        property.CopyFrom(new Trigger());
+
+        Assert.That(property.Values, Is.EqualTo(new[] { "a" }));
+    }
 }
