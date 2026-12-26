@@ -76,7 +76,7 @@ public class Attendee : EncodableDataType
                 return _directoryEntry;
             }
 
-            var newUrl = Parameters.Get("SENT-BY");
+            var newUrl = Parameters.Get("DIR");
             Uri.TryCreate(newUrl, UriKind.RelativeOrAbsolute, out _directoryEntry);
             return _directoryEntry;
         }

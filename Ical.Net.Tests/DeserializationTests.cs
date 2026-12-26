@@ -94,6 +94,26 @@ public class DeserializationTests(SerializerVersion serializerVersion)
         }
     }
 
+    [Test]
+    public void AttendeeDirectoryEntryAndSentBy()
+    {
+        var ics = """
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            ATTENDEE;DIR="ldap://example.com/cn=joe";SENT-BY="mailto:assistant@example.com":mailto:joe@example.com
+            END:VEVENT
+            END:VCALENDAR
+            """;
+
+        var attendee = _serializerSwitch.Deserialize<Calendar>(ics)!.Events.Single().Attendees.Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(attendee.DirectoryEntry, Is.EqualTo(new Uri("ldap://example.com/cn=joe")));
+            Assert.That(attendee.SentBy, Is.EqualTo(new Uri("mailto:assistant@example.com")));
+        }
+    }
+
     /// <summary>
     /// Tests that Lotus Notes-style properties are properly handled.
     /// https://sourceforge.net/tracker/?func=detail&aid=2033495&group_id=187422&atid=921236
