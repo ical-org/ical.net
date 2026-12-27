@@ -327,16 +327,6 @@ public class SerializationTests2
     }
 
     [Test]
-    public void CustomPropertyReadsUriEscapedByOlderVersions()
-    {
-        var ics = "BEGIN:VEVENT\r\nX-PLACE;VALUE=URI:geo:52.520008\\,13.404954\\;u=35\r\nEND:VEVENT\r\n";
-
-        var ev = CalendarSerializer.Deserialize<CalendarEvent>(ics);
-
-        Assert.That(ev.Properties.Get<string>("X-PLACE"), Is.EqualTo("geo:52.520008,13.404954;u=35"));
-    }
-
-    [Test]
     public void CustomPropertyNeverWritesLineBreakInValue()
     {
         var prop = new CalendarProperty("X-TEST", "https://example.com/\r\nSUMMARY:injected");

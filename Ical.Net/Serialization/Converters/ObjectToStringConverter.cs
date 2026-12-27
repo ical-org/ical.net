@@ -14,21 +14,9 @@ namespace Ical.Net.Serialization.Converters;
 internal class ObjectToStringConverter : CalendarPropertyConverter<object>
 {
     public override object? Read(CalendarReader reader, IParameterCollection parameters)
-    {
-        var valueType = parameters.Get("VALUE");
-        if (IsText(valueType))
-        {
-            return reader.GetTextValue();
-        }
-
-        var value = reader.GetRawStringValue();
-
-        // A backslash is never valid in a URI, but older versions
-        // of this library escaped URI values like TEXT.
-        return string.Equals(valueType, "URI", StringComparison.OrdinalIgnoreCase)
-            ? value.Replace("\\,", ",").Replace("\\;", ";")
-            : value;
-    }
+        => IsText(parameters.Get("VALUE"))
+            ? reader.GetTextValue()
+            : reader.GetRawStringValue();
 
     public override void Write(CalendarWriter writer, object value)
         => writer.WriteValue(value?.ToString() ?? string.Empty);
