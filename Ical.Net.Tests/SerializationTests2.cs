@@ -4,9 +4,11 @@
 //
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using Ical.Net.CalendarComponents;
 using Ical.Net.DataTypes;
 using Ical.Net.Serialization;
@@ -87,6 +89,114 @@ public class SerializationTests2
                 Assert.That(lines.Select(l => Encoding.UTF8.GetByteCount(l)), Has.All.LessThanOrEqualTo(75));
                 Assert.That(result.Replace("\r\n ", ""), Is.EqualTo($"SUMMARY:{value}\r\n"));
             }
+        }
+    }
+
+    [Test]
+    public void TextEndingInLoneHighSurrogateIsReplaced()
+    {
+        // Emoji cut in half, like Substring can do
+        var text = "Trip to the beach 🏖";
+        var ev = new CalendarEvent { Summary = text.Substring(0, text.Length - 1) };
+
+        // Run separately so that an endless loop fails the test instead of hanging it
+        var task = Task.Run(() => CalendarSerializer.Serialize(ev));
+
+        Assert.That(task.Wait(TimeSpan.FromSeconds(10)), Is.True, "Serialization did not complete");
+        Assert.That(task.Result, Does.Contain("SUMMARY:Trip to the beach \uFFFD\r\n"));
+    }
+
+    [TestCase('a')]
+    [TestCase('漢')]
+    public void LoneHighSurrogateIsFoldedWithin75Octets(char padding)
+    {
+        for (var length = 0; length < 160; length++)
+        {
+            var text = new string(padding, length);
+            var ev = new CalendarEvent
+            {
+                // The longer value leaves stale characters in the write buffer
+                Description = new string('字', 200),
+                Summary = text + '\uD83C'
+            };
+
+            var task = Task.Run(() => CalendarSerializer.Serialize(ev));
+
+            Assert.That(task.Wait(TimeSpan.FromSeconds(10)), Is.True, "Serialization did not complete");
+
+            var lines = task.Result.Split(new[] { "\r\n" }, StringSplitOptions.None);
+
+            Assert.That(lines.Select(l => Encoding.UTF8.GetByteCount(l)), Has.All.LessThanOrEqualTo(75));
+            Assert.That(task.Result.Replace("\r\n ", ""), Does.Contain($"SUMMARY:{text}\uFFFD\r\n"));
+        }
+    }
+
+    private static readonly CalDateTime _listDate = new(2026, 1, 2, 9, 0, 0, "Europe/Warsaw");
+
+    private static readonly TestCaseData[] EmptyListCases =
+    [
+        new TestCaseData("CATEGORIES", (Action<CalendarEvent>) (e => { e.Categories.Add("a"); e.Categories.Clear(); }))
+            .SetName("Cleared categories are not written"),
+        new TestCaseData("CATEGORIES", (Action<CalendarEvent>) (e => e.Categories = new List<string>()))
+            .SetName("Empty categories are not written"),
+        new TestCaseData("RESOURCES", (Action<CalendarEvent>) (e => { e.Resources.Add("a"); e.Resources.Clear(); }))
+            .SetName("Cleared resources are not written"),
+        new TestCaseData("RESOURCES", (Action<CalendarEvent>) (e => e.Resources = new List<string>()))
+            .SetName("Empty resources are not written"),
+        new TestCaseData("EXDATE", (Action<CalendarEvent>) (e => { e.ExceptionDates.Add(_listDate); e.ExceptionDates.Remove(_listDate); }))
+            .SetName("Removed exception date is not written"),
+        new TestCaseData("EXDATE", (Action<CalendarEvent>) (e => { e.ExceptionDates.Add(_listDate); e.ExceptionDates.Clear(); }))
+            .SetName("Cleared exception dates are not written"),
+        new TestCaseData("RDATE", (Action<CalendarEvent>) (e => { e.RecurrenceDates.Add(_listDate); e.RecurrenceDates.Remove(_listDate); }))
+            .SetName("Removed recurrence date is not written"),
+        new TestCaseData("RDATE", (Action<CalendarEvent>) (e => { e.RecurrenceDates.Add(_listDate); e.RecurrenceDates.Clear(); }))
+            .SetName("Cleared recurrence dates are not written"),
+    ];
+
+    [TestCaseSource(nameof(EmptyListCases))]
+    public void EmptyListPropertyIsNotWritten(string propertyName, Action<CalendarEvent> makeEmpty)
+    {
+        var ev = new CalendarEvent { Summary = "Test" };
+        makeEmpty(ev);
+
+        var cal = new Calendar();
+        cal.Events.Add(ev);
+
+        var result = CalendarSerializer.Serialize(cal);
+
+        Assert.That(result, Does.Not.Contain(propertyName));
+        Assert.That(CalendarSerializer.Deserialize<Calendar>(result).Events[0]!.Summary, Is.EqualTo("Test"));
+    }
+
+    [Test]
+    public void EmptyPeriodListIsSkippedBetweenOtherExceptionDates()
+    {
+        var otherDate = new CalDateTime(2026, 1, 3);
+        var ev = new CalendarEvent();
+        ev.ExceptionDates.Add(_listDate);
+        ev.ExceptionDates.Add(otherDate);
+        ev.ExceptionDates.Remove(_listDate);
+
+        var result = CalendarSerializer.Serialize(ev);
+
+        Assert.That(
+            result.Split(new[] { "\r\n" }, StringSplitOptions.None).Where(x => x.StartsWith("EXDATE")),
+            Is.EqualTo(new[] { "EXDATE;VALUE=DATE:20260103" }));
+    }
+
+    [Test]
+    public void GeographicLocationRoundTrip()
+    {
+        var ev = new CalendarEvent { GeographicLocation = new GeographicLocation(37.386013, -122.082932) };
+
+        var result = CalendarSerializer.Serialize(ev);
+        var location = CalendarSerializer.Deserialize<CalendarEvent>(result).GeographicLocation;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result, Does.Contain("GEO:37.386013;-122.082932\r\n"));
+            Assert.That(location?.Latitude, Is.EqualTo(37.386013));
+            Assert.That(location?.Longitude, Is.EqualTo(-122.082932));
         }
     }
 

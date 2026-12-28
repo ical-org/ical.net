@@ -80,8 +80,9 @@ public sealed class CalendarWriter
         // be 1 char for every byte.
         var length = Math.Min(maxByteCount, lineLength);
 
-        // Do not cut UTF-16 multibyte character in half
-        if (length > 0 && char.IsHighSurrogate(line[charIndex + length - 1]))
+        // Do not cut UTF-16 multibyte character in half. A high surrogate at
+        // the very end has no other half and must be kept to make progress.
+        if (length > 0 && length < lineLength && char.IsHighSurrogate(line[charIndex + length - 1]))
         {
             length--;
         }
@@ -92,17 +93,18 @@ public sealed class CalendarWriter
         // total byte count of the line does not exceed the limit
         while (byteCount > maxByteCount)
         {
+            var previousLength = length;
+
             if (--length > 0 && char.IsLowSurrogate(line[charIndex + length]))
             {
                 length--;
             }
 
-            var lastCharByteCount = char.IsHighSurrogate(line[charIndex + length]) ? 2 : 1;
-            byteCount -= _encoding.GetByteCount(line, charIndex + length, lastCharByteCount);
+            byteCount -= _encoding.GetByteCount(line, charIndex + length, previousLength - length);
         }
 
         // Do not cut UTF-16 multibyte character in half
-        if (length > 0 && char.IsHighSurrogate(line[charIndex + length - 1]))
+        if (length > 0 && length < lineLength && char.IsHighSurrogate(line[charIndex + length - 1]))
         {
             length--;
         }
@@ -399,6 +401,13 @@ public sealed class CalendarWriter
 
     internal void EndLine()
     {
+        // A property without a value, like an empty list, is not a valid content line
+        if (!_hasWrittenValue)
+        {
+            _writeNextValueAsBase64 = false;
+            return;
+        }
+
         if (_writeNextValueAsBase64)
         {
             EncodeValueToBase64();

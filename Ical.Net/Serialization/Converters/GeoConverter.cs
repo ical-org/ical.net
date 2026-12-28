@@ -23,6 +23,7 @@ internal class GeoConverter : CalendarPropertyConverter<GeographicLocation>
 
     public override void Write(CalendarWriter writer, GeographicLocation value)
     {
-        writer.WriteValue(value.ToString());
+        // The semicolon separates the coordinates and must not be escaped
+        writer.WriteValueRaw(value.ToString());
     }
 }
