@@ -95,7 +95,7 @@ public sealed class CalendarWriter
         {
             var previousLength = length;
 
-            if (--length > 0 && char.IsLowSurrogate(line[charIndex + length]))
+            if (--length > 0 && char.IsSurrogatePair(line[charIndex + length - 1], line[charIndex + length]))
             {
                 length--;
             }

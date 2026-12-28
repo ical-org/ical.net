@@ -131,6 +131,26 @@ public class SerializationTests2
         }
     }
 
+    [Test]
+    public void LoneLowSurrogateAfterPairIsFoldedWithin75Octets()
+    {
+        for (var ascii = 0; ascii < 80; ascii++)
+        {
+            for (var multibyte = 0; multibyte < 10; multibyte++)
+            {
+                var prefix = new string('a', ascii) + new string('漢', multibyte) + "🏖";
+                var suffix = new string('b', 80);
+                var ev = new CalendarEvent { Summary = prefix + '\uDFD6' + suffix };
+
+                var result = CalendarSerializer.Serialize(ev);
+                var lines = result.Split(new[] { "\r\n" }, StringSplitOptions.None);
+
+                Assert.That(lines.Select(l => Encoding.UTF8.GetByteCount(l)), Has.All.LessThanOrEqualTo(75));
+                Assert.That(result.Replace("\r\n ", ""), Does.Contain($"SUMMARY:{prefix}\uFFFD{suffix}\r\n"));
+            }
+        }
+    }
+
     private static readonly CalDateTime _listDate = new(2026, 1, 2, 9, 0, 0, "Europe/Warsaw");
 
     private static readonly TestCaseData[] EmptyListCases =
