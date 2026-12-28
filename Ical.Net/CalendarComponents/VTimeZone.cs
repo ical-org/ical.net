@@ -518,17 +518,7 @@ public class VTimeZone : CalendarComponent
                     .InUtc()
                     .ToInstant();
 
-                // Evaluate each VTIMEZONE event in its fixed-offset time zone
-                var timeZoneChanges = CollectionHelpers.OrderedMergeMany(
-                    intervals.Select(x => {
-                        var offset = Offset.FromTimeSpan(x.OffsetFrom!.Offset);
-                        var fixedOffsetTz = ForOffset(offset);
-
-                        return x.GetOccurrences(fixedOffsetTz, previousYear);
-                    })
-                );
-
-                foreach (var occurrence in timeZoneChanges)
+                foreach (var occurrence in GetTimeZoneChanges(previousYear))
                 {
                     var changeInstant = occurrence.Start.ToInstant();
 
@@ -541,6 +531,20 @@ public class VTimeZone : CalendarComponent
                     {
                         info = (VTimeZoneInfo) occurrence.Source;
                         start = changeInstant;
+                    }
+                }
+
+                if (info == null)
+                {
+                    // No change was found in the past year. Only use the offset
+                    // before the first change if there are no earlier changes at all.
+                    var firstChange = GetTimeZoneChanges(null).FirstOrDefault();
+
+                    if (firstChange != null && firstChange.Start.ToInstant() > instant)
+                    {
+                        var offsetFrom = ((VTimeZoneInfo) firstChange.Source).OffsetFrom!.Offset;
+
+                        return new ZoneInterval("Unknown", null, firstChange.Start.ToInstant(), Offset.FromTimeSpan(offsetFrom), Offset.Zero);
                     }
                 }
             }
@@ -560,5 +564,18 @@ public class VTimeZone : CalendarComponent
 
             return new ZoneInterval(name, start, end, wallOffset, savings);
         }
+
+        /// <summary>
+        /// Evaluates each VTIMEZONE event in its fixed-offset time zone.
+        /// </summary>
+        private IEnumerable<Occurrence> GetTimeZoneChanges(Instant? startTime)
+            => CollectionHelpers.OrderedMergeMany(
+                intervals.Select(x => {
+                    var offset = Offset.FromTimeSpan(x.OffsetFrom!.Offset);
+                    var fixedOffsetTz = ForOffset(offset);
+
+                    return x.GetOccurrences(fixedOffsetTz, startTime);
+                })
+            );
     }
 }
