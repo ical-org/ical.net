@@ -10,6 +10,7 @@ using System.Linq;
 using System.Runtime.Serialization;
 using System.Text;
 using Ical.Net.CalendarComponents;
+using Ical.Net.Collections;
 using Ical.Net.DataTypes;
 using Ical.Net.Evaluation;
 using Ical.Net.Proxies;
@@ -93,6 +94,7 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
         _mJournals = new CalendarObjectListProxy<Journal>(Children);
         _mFreeBusy = new UniqueComponentListProxy<FreeBusy>(Children);
         _mTimeZones = new CalendarObjectListProxy<VTimeZone>(Children);
+        Children.ItemAdded += Children_ItemAdded;
     }
 
     protected override void OnDeserializing(StreamingContext context)
@@ -376,43 +378,35 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
             Properties.Add(p);
         }
 
-        // Either calendar may use time zones that only the other one defines
-        var timeZones = new Lazy<IDateTimeZoneProvider>(() => CalendarTimeZoneProviders
-            .Combine(GetUncachedTimeZoneProvider(), c.GetUncachedTimeZoneProvider()));
-        var existingKeys = new HashSet<(string?, RecurrenceRange?, object?)>(UniqueComponents.Select(x => GetMergeKey(x, timeZones)));
-
-        foreach (var child in c.Children)
+        // Add time zones first, so that recurrence IDs resolve as they do after the merge
+        foreach (var child in c.Children.Where(x => x is not IUniqueComponent))
         {
-            if (child is IUniqueComponent component)
-            {
-                if (component.Uid != null && !existingKeys.Contains(GetMergeKey(component, timeZones)))
-                {
-                    this.AddChild(child);
-                }
-            }
-            else if (child is not VTimeZone timeZone || TimeZones.All(x => x.TzId != timeZone.TzId))
+            if (child is not VTimeZone timeZone || TimeZones.All(x => x.TzId != timeZone.TzId))
             {
                 this.AddChild(child);
             }
         }
 
-        // The cached default provider does not know the merged VTIMEZONEs
-        lock (_timeZoneProviderLock) { _defaultTimeZoneProvider = null; }
+        var existingKeys = new HashSet<(string?, RecurrenceRange?, object?)>(UniqueComponents.Select(GetMergeKey));
+
+        foreach (var component in c.UniqueComponents)
+        {
+            if (component.Uid != null && !existingKeys.Contains(GetMergeKey(component)))
+            {
+                this.AddChild(component);
+            }
+        }
     }
 
-    private static (string? Uid, RecurrenceRange? Range, object? Start) GetMergeKey(
-        IUniqueComponent component,
-        Lazy<IDateTimeZoneProvider> timeZones)
+    private (string? Uid, RecurrenceRange? Range, object? Start) GetMergeKey(IUniqueComponent component)
     {
         var recurrenceId = (component as IRecurrable)?.RecurrenceIdentifier;
         var start = recurrenceId?.StartTime;
 
-        var zone = start?.TzId is { } tzId ? timeZones.Value.GetZoneOrNull(tzId) : null;
-
         // Floating values and unknown time zones have no instant to compare
-        return (component.Uid, recurrenceId?.Range, zone is null
-            ? start
-            : start!.ToZonedDateTime(timeZones.Value).ToInstant());
+        return (component.Uid, recurrenceId?.Range, start?.TzId is { } tzId && TimeZoneProvider.GetZoneOrNull(tzId) is not null
+            ? start.ToZonedDateTime(TimeZoneProvider).ToInstant()
+            : start);
     }
 
     public virtual FreeBusy? GetFreeBusy(DateTimeZone timeZone, FreeBusy freeBusyRequest) => CalendarComponents.FreeBusy.Create(this, timeZone, freeBusyRequest);
@@ -471,7 +465,6 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
     private readonly object _timeZoneProviderLock = new();
 #endif
 
-    private IDateTimeZoneProvider? _configuredTimeZoneProvider;
     private IDateTimeZoneProvider? _defaultTimeZoneProvider;
 
     /// <summary>
@@ -486,31 +479,22 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
         {
             lock (_timeZoneProviderLock)
             {
-                return _configuredTimeZoneProvider ?? (_defaultTimeZoneProvider ??= CreateDefaultTimeZoneProvider());
+                return field ?? (_defaultTimeZoneProvider ??= CalendarTimeZoneProviders
+                    .Combine(CalendarTimeZoneProviders.TzdbWithAliases, CreateTimeZoneProvider()));
             }
         }
         set
         {
-            lock (_timeZoneProviderLock)
-            {
-                _configuredTimeZoneProvider = value;
-                _defaultTimeZoneProvider = null;
-            }
+            lock (_timeZoneProviderLock) { field = value; }
         }
     }
 
-    private IDateTimeZoneProvider CreateDefaultTimeZoneProvider()
-        => CalendarTimeZoneProviders.Combine(CalendarTimeZoneProviders.TzdbWithAliases, CreateTimeZoneProvider());
-
-    /// <summary>
-    /// Gets the configured provider, or a new default provider that knows all
-    /// current VTIMEZONEs. The cached one only knows those present when it was created.
-    /// </summary>
-    private IDateTimeZoneProvider GetUncachedTimeZoneProvider()
+    private void Children_ItemAdded(object? sender, ObjectEventArgs<ICalendarObject, int> e)
     {
-        lock (_timeZoneProviderLock)
+        if (e.First is VTimeZone)
         {
-            return _configuredTimeZoneProvider ?? CreateDefaultTimeZoneProvider();
+            // The default provider only knows the VTIMEZONEs present when it was created
+            lock (_timeZoneProviderLock) { _defaultTimeZoneProvider = null; }
         }
     }
 

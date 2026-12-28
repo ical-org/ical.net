@@ -267,10 +267,10 @@ public class ProgramTest(SerializerVersion serializerVersion)
     [Test]
     public void MergeResolvesRecurrenceIdsWithConfiguredTimeZoneProvider()
     {
-        var target = new Calendar();
+        var target = new Calendar { TimeZoneProvider = CalendarTimeZoneProviders.TzdbWithAliasesIgnoreCase };
         target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z")) });
 
-        var source = new Calendar { TimeZoneProvider = CalendarTimeZoneProviders.TzdbWithAliasesIgnoreCase };
+        var source = new Calendar();
         source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T040000", "america/new_york")) });
 
         target.MergeWith(source);
