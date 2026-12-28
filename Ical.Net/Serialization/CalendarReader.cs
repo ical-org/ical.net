@@ -591,6 +591,37 @@ public sealed class CalendarReader
         return true;
     }
 
+    /// <summary>
+    /// Reads a CAL-ADDRESS value (RFC 5545, section 3.3.3). "mailto:" is only
+    /// prepended if the value has no scheme, e.g. a bare email address.
+    /// </summary>
+    /// <param name="uri">The calendar address.</param>
+    /// <returns>True if the value is a valid calendar address.</returns>
+    public bool TryGetCalAddress(
+#if NET
+        [NotNullWhen(true)]
+#endif
+        out Uri? uri)
+    {
+        GetRawValueBytes(out var valueBytes);
+
+        var strValue = _encoding.GetString(valueBytes);
+
+        // Uri.TryCreate can't tell if there is a scheme, because
+        // it accepts "/path" as an absolute URI on Unix.
+        var schemeLength = strValue.IndexOf(':');
+        var hasScheme = schemeLength > 0 && Uri.CheckSchemeName(strValue.Substring(0, schemeLength));
+
+        if (!Uri.TryCreate(hasScheme ? strValue : "mailto:" + strValue, UriKind.Absolute, out uri))
+        {
+            return false;
+        }
+
+        AdvancePos(1 + valueBytes.Length);
+
+        return true;
+    }
+
     public bool TryGetDateTime(
         string? tzId,
 #if NET

@@ -119,6 +119,7 @@ internal class CalendarReaderTests
             Assert.That(ReadLine("X:abc").TryGetDuration(out _), Is.False);
             Assert.That(ReadLine("X;A=1").TryGetDuration(out _), Is.False);
             Assert.That(ReadLine("X:http://[").TryGetUri(out _), Is.False);
+            Assert.That(ReadLine("X:http://[").TryGetCalAddress(out _), Is.False);
             Assert.That(ReadLine("X;A=1").GetTextValue(), Is.Empty);
         }
     }

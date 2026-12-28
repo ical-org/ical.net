@@ -13,19 +13,15 @@ internal class OrganizerConverter : CalendarPropertyConverter<Organizer>
 {
     public override Organizer? Read(CalendarReader reader, IParameterCollection parameters)
     {
-        var value = reader.GetRawStringValue();
+        if (!reader.TryGetCalAddress(out var uri))
+        {
+            throw new SerializationException($"Invalid ORGANIZER value at line {reader.LineNumber}");
+        }
 
-        try
+        return new Organizer
         {
-            return new Organizer
-            {
-                Value = CalAddress.ToUri(value)
-            };
-        }
-        catch (UriFormatException ex)
-        {
-            throw new SerializationException("ORGANIZER value is invalid", ex);
-        }
+            Value = uri
+        };
     }
 
     public override void Write(CalendarWriter writer, Organizer value)

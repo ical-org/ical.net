@@ -471,7 +471,9 @@ public class SerializationTests2
             END:VEVENT
             """;
 
-        Assert.That(() => CalendarSerializer.Deserialize<CalendarEvent>(ics), Throws.TypeOf<SerializationException>());
+        Assert.That(
+            () => CalendarSerializer.Deserialize<CalendarEvent>(ics),
+            Throws.TypeOf<SerializationException>().With.Message.Contains("at line 2"));
     }
 
     [Test]

@@ -15,16 +15,12 @@ internal class AttendeeConverter : CalendarPropertyConverter<object>
 {
     public override object? Read(CalendarReader reader, IParameterCollection parameters)
     {
-        var value = reader.GetRawStringValue();
+        if (!reader.TryGetCalAddress(out var uri))
+        {
+            throw new SerializationException($"Invalid ATTENDEE value at line {reader.LineNumber}");
+        }
 
-        try
-        {
-            return new Attendee(CalAddress.ToUri(value));
-        }
-        catch (UriFormatException ex)
-        {
-            throw new SerializationException("ATTENDEE value is invalid", ex);
-        }
+        return new Attendee(uri);
     }
 
     public override void Write(CalendarWriter writer, object value)
