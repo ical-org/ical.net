@@ -900,6 +900,27 @@ public class VTimeZoneTest(SerializerVersion serializerVersion)
     }
 
     [Test, Category("VTimeZone")]
+    public void SingleObservanceUsesOffsetFromBeforeOnset()
+    {
+        var tz = CreateCustomTimeZone(("STANDARD", new CalDateTime(2007, 3, 11, 2, 0, 0), -5, -4, null))
+            .ToDateTimeZone();
+        var onset = Instant.FromUtc(2007, 3, 11, 7, 0);
+
+        var before = tz.GetZoneInterval(Instant.FromUtc(1990, 1, 1, 0, 0));
+        var after = tz.GetZoneInterval(onset);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(before.HasStart, Is.False);
+            Assert.That(before.End, Is.EqualTo(onset));
+            Assert.That(before.WallOffset, Is.EqualTo(Offset.FromHours(-5)));
+            Assert.That(after.Start, Is.EqualTo(onset));
+            Assert.That(after.HasEnd, Is.False);
+            Assert.That(after.WallOffset, Is.EqualTo(Offset.FromHours(-4)));
+        }
+    }
+
+    [Test, Category("VTimeZone")]
     public void OneTimeChangesOnlyUseOffsetFromBeforeFirstOnset()
     {
         var tz = CreateCustomTimeZone(
