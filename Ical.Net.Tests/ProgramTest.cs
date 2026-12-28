@@ -156,18 +156,18 @@ public class ProgramTest(SerializerVersion serializerVersion)
     public void MergeComparesRecurrenceIdsByInstant(string existing, string? tzId, string incoming, int expectedCount)
     {
         var target = new Calendar();
-        target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime(existing)) });
+        target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(CalDateTime.Parse(existing, null)) });
 
         var source = new Calendar();
-        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime(incoming, tzId)) });
+        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(CalDateTime.Parse(incoming, tzId)) });
 
         target.MergeWith(source);
 
         Assert.That(target.Events, Has.Count.EqualTo(expectedCount));
     }
 
-    private static Calendar CreateCalendarWithCustomTimeZone()
-        => Calendar.Load("""
+    private Calendar CreateCalendarWithCustomTimeZone()
+        => _serializerSwitch.Deserialize<Calendar>("""
             BEGIN:VCALENDAR
             BEGIN:VTIMEZONE
             TZID:Custom
@@ -182,13 +182,13 @@ public class ProgramTest(SerializerVersion serializerVersion)
             RECURRENCE-ID;TZID=Custom:20250101T110000
             END:VEVENT
             END:VCALENDAR
-            """)!;
+            """);
 
     [Test]
     public void MergeResolvesRecurrenceIdsWithCalendarTimeZones()
     {
         var target = new Calendar();
-        target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z")) });
+        target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(CalDateTime.Parse("20250101T090000Z", null)) });
 
         var source = CreateCalendarWithCustomTimeZone();
 
@@ -226,7 +226,7 @@ public class ProgramTest(SerializerVersion serializerVersion)
         }
 
         var source = new Calendar();
-        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z")) });
+        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(CalDateTime.Parse("20250101T090000Z", null)) });
 
         target.MergeWith(source);
 
@@ -252,7 +252,7 @@ public class ProgramTest(SerializerVersion serializerVersion)
     [Test]
     public void MergeKeepsRevisionsWithinMergedCalendar()
     {
-        var recurrenceId = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z"));
+        var recurrenceId = new RecurrenceIdentifier(CalDateTime.Parse("20250101T090000Z", null));
         var source = new Calendar();
         source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = recurrenceId, Sequence = 1 });
         source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = recurrenceId, Sequence = 2 });
@@ -268,10 +268,10 @@ public class ProgramTest(SerializerVersion serializerVersion)
     public void MergeResolvesRecurrenceIdsWithConfiguredTimeZoneProvider()
     {
         var target = new Calendar { TimeZoneProvider = CalendarTimeZoneProviders.TzdbWithAliasesIgnoreCase };
-        target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T090000Z")) });
+        target.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(CalDateTime.Parse("20250101T090000Z", null)) });
 
         var source = new Calendar();
-        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(new CalDateTime("20250101T040000", "america/new_york")) });
+        source.Events.Add(new CalendarEvent { Uid = "1", RecurrenceIdentifier = new RecurrenceIdentifier(CalDateTime.Parse("20250101T040000", "america/new_york")) });
 
         target.MergeWith(source);
 
