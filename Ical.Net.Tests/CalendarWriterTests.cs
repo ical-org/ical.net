@@ -111,11 +111,15 @@ public class CalendarWriterTests
 
         var withOrganizer = new CalendarEvent { Organizer = new Organizer { Value = uri } };
 
+        var withAttendee = new CalendarEvent();
+        withAttendee.Attendees.Add(new Attendee(uri));
+
         Assert.Multiple(() =>
         {
             Assert.That(() => CalendarSerializer.Serialize(withUrl), Throws.TypeOf<SerializationException>());
             Assert.That(() => CalendarSerializer.Serialize(withAttachment), Throws.TypeOf<SerializationException>());
             Assert.That(() => CalendarSerializer.Serialize(withOrganizer), Throws.TypeOf<SerializationException>());
+            Assert.That(() => CalendarSerializer.Serialize(withAttendee), Throws.TypeOf<SerializationException>());
         });
     }
 
@@ -131,6 +135,18 @@ public class CalendarWriterTests
             Assert.That(serialized, Does.Contain($"URL:{uri.OriginalString}\r\n"));
             Assert.That(result.Url, Is.EqualTo(uri));
         });
+    }
+
+    [Test]
+    public void AttendeeUri_WithTextDelimiters_RoundTrips()
+    {
+        var uri = new Uri("mailto:a,b;c@example.com");
+        var calendarEvent = new CalendarEvent();
+        calendarEvent.Attendees.Add(new Attendee(uri));
+
+        var result = RoundTrip(calendarEvent, out _);
+
+        Assert.That(result.Attendees[0].Value, Is.EqualTo(uri));
     }
 
     [TestCase("\r")]
