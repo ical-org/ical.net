@@ -472,12 +472,48 @@ public sealed class CalendarReader
             }
         }
 
-        value = _encoding.GetString(lineBytes.Slice(start, idx));
+        value = DecodeCarets(_encoding.GetString(lineBytes.Slice(start, idx)));
 
         // Add 1 for initial prefix byte
         AdvancePos(1 + (start * 2) + idx);
 
         return true;
+    }
+
+    /// <summary>
+    /// Decodes a parameter value as specified in RFC 6868. A caret
+    /// that does not start a known sequence is kept as is.
+    /// </summary>
+    private static string DecodeCarets(string value)
+    {
+        if (value.IndexOf('^') == -1)
+        {
+            return value;
+        }
+
+        var decoded = new StringBuilder(value.Length);
+
+        for (var i = 0; i < value.Length; i++)
+        {
+            char? replacement = value[i] == '^' && i + 1 < value.Length
+                ? value[i + 1] switch
+                {
+                    '^' => '^',
+                    '\'' => '"',
+                    'n' => '\n',
+                    _ => null,
+                }
+                : null;
+
+            if (replacement is not null)
+            {
+                i++;
+            }
+
+            decoded.Append(replacement ?? value[i]);
+        }
+
+        return decoded.ToString();
     }
 
     internal void ReadNextValueAsBase64()

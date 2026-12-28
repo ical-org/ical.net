@@ -118,6 +118,8 @@ public sealed class CalendarWriter
     /// <param name="property"></param>
     internal void WriteRawContentLine(ReadOnlySpan<byte> name, string property)
     {
+        ThrowIfContainsLineBreak(property.AsSpan());
+
         _bufferWriter.Write(name);
         _bufferWriter.Write(NameValueSeparator);
 
@@ -175,12 +177,16 @@ public sealed class CalendarWriter
     private static readonly char[] _parameterValueRequiresQuotes = [':', ';', ','];
 #endif
 
+    /// <summary>
+    /// Writes a parameter value, quoting it if needed. Carets, double quotes
+    /// and line breaks are encoded as specified in RFC 6868.
+    /// </summary>
     public void WriteParameterValue(string value)
     {
         var wrapInQuotes = value.IndexOfAny(_parameterValueRequiresQuotes) != -1;
 
-        // Value length plus delimiter
-        var maxLength = value.Length + 1;
+        // Max size is every value encoded plus delimiter
+        var maxLength = value.Length * 2 + 1;
 
         if (wrapInQuotes)
         {
@@ -204,12 +210,43 @@ public sealed class CalendarWriter
             _charBuffer[_charBufferLength++] = '"';
         }
 
-        value.CopyTo(0, _charBuffer, _charBufferLength, value.Length);
-        _charBufferLength += value.Length;
+        WriteCaretEncoded(value);
 
         if (wrapInQuotes)
         {
             _charBuffer[_charBufferLength++] = '"';
+        }
+    }
+
+    private void WriteCaretEncoded(string value)
+    {
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+
+            // Treat \r and \r\n as \n
+            if (c == '\r')
+            {
+                c = '\n';
+
+                if (i + 1 < value.Length && value[i + 1] == '\n')
+                {
+                    i++;
+                }
+            }
+
+            if (c is '^' or '"' or '\n')
+            {
+                _charBuffer[_charBufferLength++] = '^';
+                c = c switch
+                {
+                    '"' => '\'',
+                    '\n' => 'n',
+                    _ => c,
+                };
+            }
+
+            _charBuffer[_charBufferLength++] = c;
         }
     }
 
@@ -404,10 +441,20 @@ public sealed class CalendarWriter
             EncodeValueToBase64();
         }
 
+        ThrowIfContainsLineBreak(_charBuffer.AsSpan(0, _charBufferLength));
+
         // Write char buffer
         WriteContentLine(_charBuffer, _charBufferLength);
 
         _writeNextValueAsBase64 = false;
+    }
+
+    private static void ThrowIfContainsLineBreak(ReadOnlySpan<char> line)
+    {
+        if (line.IndexOfAny('\r', '\n') != -1)
+        {
+            throw new SerializationException("Content line contains an unescaped line break");
+        }
     }
 
     private void GrowBuffer(int additionalLength)
