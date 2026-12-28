@@ -23,9 +23,10 @@ internal class ObjectToStringConverter : CalendarPropertyConverter<object>
 
     internal override void WriteObject(CalendarWriter writer, object value, IParameterCollection parameters)
     {
+        var rawValue = value.ToString() ?? string.Empty;
+
         // A line break must be escaped or encoded to stay on the content line
         if (IsText(parameters.Get("VALUE"))
-            || value.ToString() is not { } rawValue
             || (rawValue.IndexOfAny(_lineBreaks) != -1 && parameters.Get("ENCODING") != "BASE64"))
         {
             Write(writer, value);
