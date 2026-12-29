@@ -15,22 +15,12 @@ internal class AttendeeConverter : CalendarPropertyConverter<object>
 {
     public override object? Read(CalendarReader reader, IParameterCollection parameters)
     {
-        var value = reader.GetRawStringValue();
-
-        // Prepend "mailto:" if necessary
-        if (!value.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+        if (!reader.TryGetCalAddress(out var uri))
         {
-            value = "mailto:" + value;
+            throw new SerializationException($"Invalid ATTENDEE value at line {reader.LineNumber}");
         }
 
-        try
-        {
-            return new Attendee(new Uri(value));
-        }
-        catch (UriFormatException ex)
-        {
-            throw new SerializationException("ATTENDEE value is invalid", ex);
-        }
+        return new Attendee(uri);
     }
 
     public override void Write(CalendarWriter writer, object value)
@@ -43,7 +33,7 @@ internal class AttendeeConverter : CalendarPropertyConverter<object>
                 return;
             }
 
-            writer.WriteValue(attendee.Value.OriginalString);
+            writer.WriteValue(attendee.Value);
         }
         else if (value is string valueString)
         {
