@@ -103,12 +103,6 @@ public sealed class CalendarWriter
             byteCount -= _encoding.GetByteCount(line, charIndex + length, previousLength - length);
         }
 
-        // Do not cut UTF-16 multibyte character in half
-        if (length > 0 && length < lineLength && char.IsHighSurrogate(line[charIndex + length - 1]))
-        {
-            length--;
-        }
-
         return length;
     }
 
