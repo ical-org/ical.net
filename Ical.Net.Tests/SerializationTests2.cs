@@ -151,6 +151,23 @@ public class SerializationTests2
         }
     }
 
+    [Test]
+    public void LoneHighSurrogateAtFoldBoundaryIsNotFolded()
+    {
+        var value = new string('a', 60) + '漢' + '\uD83C' + '漢' + new string('b', 20);
+        var stream = new MemoryStream();
+        var writer = new CalendarWriter(stream);
+    
+        writer.WriteName("SUMMARY");
+        writer.WriteValue(value);
+        writer.EndLine();
+        writer.Flush();
+    
+        var result = Encoding.UTF8.GetString(stream.ToArray());
+    
+        Assert.That(result, Is.EqualTo($"SUMMARY:{new string('a', 60)}漢\uFFFD\r\n 漢{new string('b', 20)}\r\n"));
+    }
+
     private static readonly CalDateTime _listDate = new(2026, 1, 2, 9, 0, 0, "Europe/Warsaw");
 
     private static readonly TestCaseData[] EmptyListCases =
