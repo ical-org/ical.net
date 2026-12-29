@@ -435,6 +435,7 @@ public class SerializationTests2
     [TestCase("bob@example.com", "mailto:bob@example.com")]
     [TestCase("urn:uuid:4f2a1b3c-0000-1111-2222-333344445555", "urn:uuid:4f2a1b3c-0000-1111-2222-333344445555")]
     [TestCase("https://example.com/u/bob", "https://example.com/u/bob")]
+    [TestCase("https://example.com/u?a=1,2;b=3", "https://example.com/u?a=1,2;b=3")]
     [TestCase("/principals/users/bob/", "mailto:/principals/users/bob/")]
     public void CalAddressSchemeIsPreserved(string address, string expected)
     {

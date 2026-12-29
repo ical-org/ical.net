@@ -33,7 +33,7 @@ internal class AttendeeConverter : CalendarPropertyConverter<object>
                 return;
             }
 
-            writer.WriteValue(attendee.Value.OriginalString);
+            writer.WriteValue(attendee.Value);
         }
         else if (value is string valueString)
         {
