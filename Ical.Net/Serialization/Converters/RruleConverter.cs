@@ -16,7 +16,7 @@ internal class RruleConverter : CalendarPropertyConverter<RecurrenceRule>
         return RecurrenceRule.Parse(value);
     }
 
-    public override void Write(CalendarWriter writer, RecurrenceRule recur)
+    public override void Write(CalendarWriter writer, RecurrenceRule recur, IParameterCollection parameters)
     {
         writer.WriteValueRaw(recur.ToString());
     }

@@ -24,7 +24,7 @@ internal class OrganizerConverter : CalendarPropertyConverter<Organizer>
         };
     }
 
-    public override void Write(CalendarWriter writer, Organizer value)
+    public override void Write(CalendarWriter writer, Organizer value, IParameterCollection parameters)
     {
         if (value.Value is Uri uri)
         {

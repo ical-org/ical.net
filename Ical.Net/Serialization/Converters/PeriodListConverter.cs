@@ -37,7 +37,7 @@ internal class PeriodListConverter : CalendarPropertyConverter<PeriodList>
         return list;
     }
 
-    public override void Write(CalendarWriter writer, PeriodList value)
+    public override void Write(CalendarWriter writer, PeriodList value, IParameterCollection parameters)
     {
         // All values are expected to be the same time zone
         if (value.TzId is { } tzId && tzId != "UTC")
@@ -63,8 +63,7 @@ internal class PeriodListConverter : CalendarPropertyConverter<PeriodList>
 
     public override void WriteParameters(
         CalendarWriter writer,
-        IEnumerable<CalendarParameter> parameters,
-        ICalendarParameterCollectionContainer container)
+        IEnumerable<CalendarParameter> parameters)
     {
         // Exclude TZID and VALUE parameters because they are
         // written based on the property value.
@@ -72,6 +71,6 @@ internal class PeriodListConverter : CalendarPropertyConverter<PeriodList>
             .Where(x => !x.Name.Equals("TZID", StringComparison.OrdinalIgnoreCase)
                 && !x.Name.Equals("VALUE", StringComparison.OrdinalIgnoreCase));
 
-        base.WriteParameters(writer, parametersExceptValue, container);
+        base.WriteParameters(writer, parametersExceptValue);
     }
 }

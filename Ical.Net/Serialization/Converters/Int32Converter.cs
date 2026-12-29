@@ -21,5 +21,5 @@ internal class Int32Converter : CalendarPropertyConverter<int>
         throw new SerializationException($"Could not parse integer value at line {reader.LineNumber}");
     }
 
-    public override void Write(CalendarWriter writer, int value) => writer.WriteValue(value);
+    public override void Write(CalendarWriter writer, int value, IParameterCollection parameters) => writer.WriteValue(value);
 }

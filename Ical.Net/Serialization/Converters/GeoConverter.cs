@@ -21,7 +21,7 @@ internal class GeoConverter : CalendarPropertyConverter<GeographicLocation>
         return null;
     }
 
-    public override void Write(CalendarWriter writer, GeographicLocation value)
+    public override void Write(CalendarWriter writer, GeographicLocation value, IParameterCollection parameters)
     {
         writer.WriteValue(value.ToString());
     }

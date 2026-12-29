@@ -33,7 +33,7 @@ internal class AttachmentConverter : CalendarPropertyConverter<Attachment>
         throw new SerializationException($"Attachment URI could not be parsed at line {reader.LineNumber}");
     }
 
-    public override void Write(CalendarWriter writer, Attachment value)
+    public override void Write(CalendarWriter writer, Attachment value, IParameterCollection parameters)
     {
         if (value.Uri is { } uri)
         {
@@ -55,8 +55,7 @@ internal class AttachmentConverter : CalendarPropertyConverter<Attachment>
 
     public override void WriteParameters(
         CalendarWriter writer,
-        IEnumerable<CalendarParameter> parameters,
-        ICalendarParameterCollectionContainer container)
+        IEnumerable<CalendarParameter> parameters)
     {
         // Exclude VALUE and ENCODING parameters because they are
         // written based on the property value.
@@ -64,6 +63,6 @@ internal class AttachmentConverter : CalendarPropertyConverter<Attachment>
             .Where(x => !x.Name.Equals("VALUE", StringComparison.OrdinalIgnoreCase)
                 && !x.Name.Equals("ENCODING", StringComparison.OrdinalIgnoreCase));
 
-        base.WriteParameters(writer, parametersExceptValue, container);
+        base.WriteParameters(writer, parametersExceptValue);
     }
 }

@@ -20,7 +20,7 @@ internal class UriConverter : CalendarPropertyConverter<Uri>
         return uri;
     }
 
-    public override void Write(CalendarWriter writer, Uri value)
+    public override void Write(CalendarWriter writer, Uri value, IParameterCollection parameters)
     {
         writer.WriteValue(value);
     }

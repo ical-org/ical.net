@@ -30,7 +30,7 @@ internal class RecurrenceIdConverter : CalendarPropertyConverter<RecurrenceIdent
         return new RecurrenceIdentifier(dateTime, range);
     }
 
-    public override void Write(CalendarWriter writer, RecurrenceIdentifier recurrenceId)
+    public override void Write(CalendarWriter writer, RecurrenceIdentifier recurrenceId, IParameterCollection parameters)
     {
         var value = recurrenceId.StartTime;
 
@@ -53,13 +53,13 @@ internal class RecurrenceIdConverter : CalendarPropertyConverter<RecurrenceIdent
         writer.WriteValue(value);
     }
 
-    public override void WriteParameters(CalendarWriter writer, IEnumerable<CalendarParameter> parameters, ICalendarParameterCollectionContainer container)
+    public override void WriteParameters(CalendarWriter writer, IEnumerable<CalendarParameter> parameters)
     {
         // Exclude VALUE parameter because it is
         // written based on the property value.
         parameters = parameters
             .Where(x => !x.Name.Equals("VALUE", StringComparison.OrdinalIgnoreCase));
 
-        base.WriteParameters(writer, parameters, container);
+        base.WriteParameters(writer, parameters);
     }
 }

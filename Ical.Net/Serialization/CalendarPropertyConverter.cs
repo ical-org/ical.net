@@ -18,13 +18,13 @@ public abstract class CalendarPropertyConverter
 
     public abstract bool CanConvert(Type typeToConvert);
 
-    public abstract bool IsValueBase64(ICalendarParameterCollectionContainer container);
+    public abstract bool IsValueBase64(IParameterCollection container);
 
     internal abstract object? ReadObject(CalendarReader reader, IParameterCollection parameters);
 
-    internal abstract void WriteObject(CalendarWriter writer, object value);
+    internal abstract void WriteObject(CalendarWriter writer, object value, IParameterCollection parameters);
 
-    internal abstract void WriteObjectParameters(CalendarWriter writer, ICalendarParameterCollectionContainer container);
+    internal abstract void WriteObjectParameters(CalendarWriter writer, IParameterCollection container);
 
     internal CalendarProperty ReadProperty(
         CalendarReader reader,
@@ -35,7 +35,7 @@ public abstract class CalendarPropertyConverter
 
         ReadParameters(reader, property, options);
 
-        if (IsValueBase64(property))
+        if (IsValueBase64(property.Parameters))
         {
             reader.ReadNextValueAsBase64();
         }
@@ -140,15 +140,17 @@ public abstract class CalendarPropertyConverter
     {
         writer.WriteName(property.Name);
 
+        // The parameter proxy system has issues. If the value is a proxy,
+        // use the proxy as the parameters instead of the actual property
+        // parameters.
+        ICalendarParameterCollectionContainer parameterContainer = propertyValue is CalendarDataType calDataValue
+            ? calDataValue : property;
+
+        var parameters = parameterContainer.Parameters;
+
         try
         {
-            // The parameter proxy system has issues. If the value is a proxy,
-            // use the proxy as the parameters instead of the actual property
-            // paramters.
-            ICalendarParameterCollectionContainer parameterContainer = propertyValue is CalendarDataType calDataValue
-                ? calDataValue : property;
-
-            WriteObjectParameters(writer, parameterContainer);
+            WriteObjectParameters(writer, parameters);
         }
         catch (Exception ex) when (ex is not SerializationException)
         {
@@ -156,14 +158,14 @@ public abstract class CalendarPropertyConverter
                 $"Failed to write property parameters for \"{property.Name}\"", ex);
         }
 
-        if (IsValueBase64(property))
+        if (IsValueBase64(parameters))
         {
             writer.WriteNextValueAsBase64();
         }
 
         try
         {
-            WriteObject(writer, propertyValue);
+            WriteObject(writer, propertyValue, parameters);
         }
         catch (InvalidCastException)
         {

@@ -20,7 +20,7 @@ internal class UtcOffsetConverter : CalendarPropertyConverter<UtcOffset>
         return utcOffset;
     }
 
-    public override void Write(CalendarWriter writer, UtcOffset value)
+    public override void Write(CalendarWriter writer, UtcOffset value, IParameterCollection parameters)
     {
         writer.WriteValueRaw(value.ToString());
     }

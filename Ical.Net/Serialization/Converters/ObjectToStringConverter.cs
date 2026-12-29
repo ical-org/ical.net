@@ -14,6 +14,6 @@ internal class ObjectToStringConverter : CalendarPropertyConverter<object>
     public override object? Read(CalendarReader reader, IParameterCollection parameters)
         => reader.GetTextValue();
 
-    public override void Write(CalendarWriter writer, object value)
+    public override void Write(CalendarWriter writer, object value, IParameterCollection parameters)
         => writer.WriteValue(value?.ToString() ?? string.Empty);
 }
