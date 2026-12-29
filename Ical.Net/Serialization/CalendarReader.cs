@@ -605,7 +605,7 @@ public sealed class CalendarReader
     {
         GetRawValueBytes(out var valueBytes);
 
-        var strValue = _encoding.GetString(valueBytes);
+        var strValue = _encoding.GetString(valueBytes).Trim();
 
         // Uri.TryCreate can't tell if there is a scheme, because
         // it accepts "/path" as an absolute URI on Unix.
