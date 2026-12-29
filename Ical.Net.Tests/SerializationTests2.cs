@@ -6,6 +6,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.Serialization;
 using System.Text;
 using Ical.Net.CalendarComponents;
 using Ical.Net.DataTypes;
@@ -327,7 +328,7 @@ public class SerializationTests2
     }
 
     [Test]
-    public void CustomPropertyNeverWritesLineBreakInValue()
+    public void CustomPropertyThrowsForLineBreakInNonTextValue()
     {
         var prop = new CalendarProperty("X-TEST", "https://example.com/\r\nSUMMARY:injected");
         prop.AddParameter("VALUE", "URI");
@@ -335,7 +336,7 @@ public class SerializationTests2
         var ev = new CalendarEvent();
         ev.AddProperty(prop);
 
-        Assert.That(CalendarSerializer.Serialize(ev), Does.Not.Contain("\nSUMMARY"));
+        Assert.That(() => CalendarSerializer.Serialize(ev), Throws.TypeOf<SerializationException>());
     }
 
     [Test]

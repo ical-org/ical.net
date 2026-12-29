@@ -4,6 +4,7 @@
 //
 
 using System;
+using System.Runtime.Serialization;
 
 namespace Ical.Net.Serialization.Converters;
 
@@ -23,14 +24,18 @@ internal class ObjectToStringConverter : CalendarPropertyConverter<object>
 
     internal override void WriteObject(CalendarWriter writer, object value, IParameterCollection parameters)
     {
-        var rawValue = value.ToString() ?? string.Empty;
-
-        // A line break must be escaped or encoded to stay on the content line
-        if (IsText(parameters.Get("VALUE"))
-            || (rawValue.IndexOfAny(_lineBreaks) != -1 && parameters.Get("ENCODING") != "BASE64"))
+        if (IsText(parameters.Get("VALUE")))
         {
             Write(writer, value);
             return;
+        }
+
+        var rawValue = value.ToString() ?? string.Empty;
+
+        // Only TEXT can escape a line break, and BASE64 encodes it
+        if (rawValue.IndexOfAny(_lineBreaks) != -1 && parameters.Get("ENCODING") != "BASE64")
+        {
+            throw new SerializationException("Property value contains a line break, which is only allowed for TEXT values");
         }
 
         writer.WriteValueRaw(rawValue);
