@@ -41,13 +41,13 @@ internal static class ConverterMap
     }
 
 #if NET8_0_OR_GREATER
-    private static readonly FrozenDictionary<string, CalendarPropertyConverter> _converters = InitializeMap().ToFrozenDictionary();
+    private static readonly FrozenDictionary<string, CalendarPropertyConverter> _converters = InitializeMap().ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 #else
     private static readonly Dictionary<string, CalendarPropertyConverter> _converters = InitializeMap();
 #endif
 
 #if NET8_0_OR_GREATER
-    private static readonly FrozenDictionary<string, Func<CalendarComponent>> _components = InitializeComponentMap().ToFrozenDictionary();
+    private static readonly FrozenDictionary<string, Func<CalendarComponent>> _components = InitializeComponentMap().ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 #else
     private static readonly Dictionary<string, Func<CalendarComponent>> _components = InitializeComponentMap();
 #endif
