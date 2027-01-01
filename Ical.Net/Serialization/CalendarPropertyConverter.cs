@@ -40,17 +40,22 @@ public abstract class CalendarPropertyConverter
             reader.ReadNextValueAsBase64();
         }
 
-        object? propertyValue;
-
         try
         {
-            propertyValue = ReadObject(reader, property.Parameters);
+            ReadValues(reader, property);
         }
         catch (Exception ex) when (ex is not SerializationException)
         {
             throw new SerializationException(
                 $"Failed to read value for {name} at line no. {reader.LineNumber}", ex);
         }
+
+        return property;
+    }
+
+    internal virtual void ReadValues(CalendarReader reader, CalendarProperty property)
+    {
+        var propertyValue = ReadObject(reader, property.Parameters);
 
         if (propertyValue is ICalendarDataType calendarDataType)
         {
@@ -73,8 +78,6 @@ public abstract class CalendarPropertyConverter
         {
             property.AddValue(propertyValue);
         }
-
-        return property;
     }
 
     private static void ReadParameters(

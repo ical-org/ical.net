@@ -20,19 +20,42 @@ internal class FreeBusyConverter : CalendarPropertyConverter<FreeBusyEntry>
         // Date values should always be in UTC
         if (reader.TryGetPeriod(null, out var period))
         {
-            var fbType = parameters.Get(Fbtype) switch
-            {
-                "FREE" => FreeBusyStatus.Free,
-                "BUSY-UNAVAILABLE" => FreeBusyStatus.BusyUnavailable,
-                "BUSY-TENTATIVE" => FreeBusyStatus.BusyTentative,
-                _ => FreeBusyStatus.Busy
-            };
-
-            return new FreeBusyEntry(period, fbType);
+            return new FreeBusyEntry(period, ParseFreeBusyStatus(parameters));
         }
 
         throw new SerializationException($"Failed to parse FREEBUSY value at line {reader.LineNumber}");
     }
+
+    internal override void ReadValues(CalendarReader reader, CalendarProperty property)
+    {
+        var fbType = ParseFreeBusyStatus(property.Parameters);
+        var count = 0;
+
+        // Date values should always be in UTC
+        while (reader.TryGetPeriod(null, out var period))
+        {
+            var entry = new FreeBusyEntry(period, fbType)
+            {
+                AssociatedObject = property
+            };
+            property.AddValue(entry);
+            count++;
+        }
+
+        if (count == 0 || reader.HasRemainingValue)
+        {
+            throw new SerializationException($"Failed to parse FREEBUSY value at line {reader.LineNumber}");
+        }
+    }
+
+    private static FreeBusyStatus ParseFreeBusyStatus(IParameterCollection parameters)
+        => parameters.Get(Fbtype) switch
+        {
+            "FREE" => FreeBusyStatus.Free,
+            "BUSY-UNAVAILABLE" => FreeBusyStatus.BusyUnavailable,
+            "BUSY-TENTATIVE" => FreeBusyStatus.BusyTentative,
+            _ => FreeBusyStatus.Busy
+        };
 
     public override void Write(CalendarWriter writer, FreeBusyEntry value)
     {
