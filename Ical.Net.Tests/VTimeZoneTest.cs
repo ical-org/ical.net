@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright ical.net project maintainers and contributors.
 // Licensed under the MIT license.
 //
@@ -534,7 +534,7 @@ public class VTimeZoneTest(SerializerVersion serializerVersion)
         calendar.TimeZoneProvider = calendar.CreateTimeZoneProvider();
         var vtz = calendar.TimeZoneProvider["Europe/Berlin"];
 
-        var converted = VTimeZone.FromDateTimeZone(vtz).ToDateTimeZone();
+        var converted = VTimeZone.FromDateTimeZone(vtz, new DateTime(2025, 1, 1), includeHistoricalData: false).ToDateTimeZone();
 
         var start = Instant.FromUtc(2025, 1, 1, 0, 0);
         var end = Instant.FromUtc(2026, 1, 1, 0, 0);
