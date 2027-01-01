@@ -578,4 +578,22 @@ public class SerializationTests2
 
         Assert.That(abc.Properties.Get<string>("SUMMARY"), Is.EqualTo("This is a custom component"));
     }
+
+    [Test]
+    public void DeserializeComponentAndPropertyNamesCaseInsensitively()
+    {
+        var ics = $"""
+            BEGIN:VCALendar
+            VERSION:2.0
+            BEGIN:vevent
+            dtstart:20270101T120000Z
+            END:Vevent
+            END:vCalendar
+            """;
+
+        var calendar = CalendarSerializer.Deserialize<Calendar>(ics);
+
+        Assert.That(calendar!.Events, Has.Count.EqualTo(1));
+        Assert.That(calendar.Events.Single().Start, Is.TypeOf<CalDateTime>());
+    }
 }
