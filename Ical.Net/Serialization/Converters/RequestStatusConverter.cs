@@ -39,7 +39,7 @@ internal class RequestStatusConverter : CalendarPropertyConverter<RequestStatus>
         return status;
     }
 
-    public override void Write(CalendarWriter writer, RequestStatus value)
+    public override void Write(CalendarWriter writer, RequestStatus value, IParameterCollection parameters)
     {
         if (value.StatusCode == null)
         {

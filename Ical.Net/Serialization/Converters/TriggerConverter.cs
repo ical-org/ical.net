@@ -32,7 +32,7 @@ internal class TriggerConverter : CalendarPropertyConverter<Trigger>
         return t;
     }
 
-    public override void Write(CalendarWriter writer, Trigger value)
+    public override void Write(CalendarWriter writer, Trigger value, IParameterCollection parameters)
     {
         if (value.DateTime is { } dt)
         {

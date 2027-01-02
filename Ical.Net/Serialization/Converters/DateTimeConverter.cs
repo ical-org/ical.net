@@ -24,7 +24,7 @@ internal class DateTimeConverter : CalendarPropertyConverter<CalDateTime>
         throw new SerializationException($"Failed to parse DATE or DATE-TIME value at line {reader.LineNumber}");
     }
 
-    public override void Write(CalendarWriter writer, CalDateTime value)
+    public override void Write(CalendarWriter writer, CalDateTime value, IParameterCollection parameters)
     {
         if (!value.HasTime)
         {
@@ -42,8 +42,7 @@ internal class DateTimeConverter : CalendarPropertyConverter<CalDateTime>
 
     public override void WriteParameters(
         CalendarWriter writer,
-        IEnumerable<CalendarParameter> parameters,
-        ICalendarParameterCollectionContainer container)
+        IEnumerable<CalendarParameter> parameters)
     {
         // Exclude TZID and VALUE parameters because they are
         // written based on the property value.
@@ -51,6 +50,6 @@ internal class DateTimeConverter : CalendarPropertyConverter<CalDateTime>
             !x.Name.Equals("TZID", StringComparison.OrdinalIgnoreCase)
             && !x.Name.Equals("VALUE", StringComparison.OrdinalIgnoreCase));
 
-        base.WriteParameters(writer, parametersExceptTzid, container);
+        base.WriteParameters(writer, parametersExceptTzid);
     }
 }

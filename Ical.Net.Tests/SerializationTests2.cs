@@ -559,7 +559,7 @@ public class SerializationTests2
             throw new System.Exception("Custom user exception");
         }
 
-        public override void Write(CalendarWriter writer, bool value)
+        public override void Write(CalendarWriter writer, bool value, IParameterCollection parameters)
         {
             writer.WriteValue(value ? "TRUE" : "FALSE");
         }

@@ -20,7 +20,7 @@ internal class DurationConverter : CalendarPropertyConverter<Duration>
         throw new FormatException("String value is not in the ISO 8601 basic format for DURATION");
     }
 
-    public override void Write(CalendarWriter writer, Duration value)
+    public override void Write(CalendarWriter writer, Duration value, IParameterCollection parameters)
     {
         writer.WriteValue(value);
     }

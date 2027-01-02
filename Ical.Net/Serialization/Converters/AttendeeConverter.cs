@@ -23,7 +23,7 @@ internal class AttendeeConverter : CalendarPropertyConverter<object>
         return new Attendee(uri);
     }
 
-    public override void Write(CalendarWriter writer, object value)
+    public override void Write(CalendarWriter writer, object value, IParameterCollection parameters)
     {
         if (value is Attendee attendee)
         {

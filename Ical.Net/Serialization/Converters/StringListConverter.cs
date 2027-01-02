@@ -19,7 +19,7 @@ internal class StringListConverter : CalendarPropertyConverter<IEnumerable<objec
         }
     }
 
-    public override void Write(CalendarWriter writer, IEnumerable<object> values)
+    public override void Write(CalendarWriter writer, IEnumerable<object> values, IParameterCollection parameters)
     {
         foreach (var value in values)
         {

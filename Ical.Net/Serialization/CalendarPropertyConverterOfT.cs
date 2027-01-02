@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using Ical.Net.DataTypes;
 
 namespace Ical.Net.Serialization;
 
@@ -17,17 +16,16 @@ public abstract class CalendarPropertyConverter<T> : CalendarPropertyConverter
 
     public override bool CanConvert(Type typeToConvert) => typeToConvert == typeof(T);
 
-    public override bool IsValueBase64(ICalendarParameterCollectionContainer container)
-        => container.Parameters.Get("ENCODING") == "BASE64";
+    public override bool IsValueBase64(IParameterCollection parameters)
+        => parameters.Get("ENCODING") == "BASE64";
 
     public abstract T? Read(CalendarReader reader, IParameterCollection parameters);
 
-    public abstract void Write(CalendarWriter writer, T value);
+    public abstract void Write(CalendarWriter writer, T value, IParameterCollection parameters);
 
     public virtual void WriteParameters(
         CalendarWriter writer,
-        IEnumerable<CalendarParameter> parameters,
-        ICalendarParameterCollectionContainer container)
+        IEnumerable<CalendarParameter> parameters)
     {
         foreach (var p in parameters)
         {
@@ -51,9 +49,9 @@ public abstract class CalendarPropertyConverter<T> : CalendarPropertyConverter
     internal sealed override object? ReadObject(CalendarReader reader, IParameterCollection parameters)
         => Read(reader, parameters);
 
-    internal sealed override void WriteObject(CalendarWriter writer, object value)
-        => Write(writer, (T)value);
+    internal sealed override void WriteObject(CalendarWriter writer, object value, IParameterCollection parameters)
+        => Write(writer, (T)value, parameters);
 
-    internal sealed override void WriteObjectParameters(CalendarWriter writer, ICalendarParameterCollectionContainer container)
-        => WriteParameters(writer, container.Parameters, container);
+    internal sealed override void WriteObjectParameters(CalendarWriter writer, IParameterCollection parameters)
+        => WriteParameters(writer, parameters);
 }

@@ -34,7 +34,7 @@ internal class FreeBusyConverter : CalendarPropertyConverter<FreeBusyEntry>
         throw new SerializationException($"Failed to parse FREEBUSY value at line {reader.LineNumber}");
     }
 
-    public override void Write(CalendarWriter writer, FreeBusyEntry value)
+    public override void Write(CalendarWriter writer, FreeBusyEntry value, IParameterCollection parameters)
     {
         switch (value.Status)
         {
@@ -54,14 +54,13 @@ internal class FreeBusyConverter : CalendarPropertyConverter<FreeBusyEntry>
 
     public override void WriteParameters(
         CalendarWriter writer,
-        IEnumerable<CalendarParameter> parameters,
-        ICalendarParameterCollectionContainer container)
+        IEnumerable<CalendarParameter> parameters)
     {
         // Exclude FBTYPE parameter because it is written
         // based on the property value.
         var parametersExceptValue = parameters
             .Where(x => !x.Name.Equals(Fbtype, StringComparison.OrdinalIgnoreCase));
 
-        base.WriteParameters(writer, parametersExceptValue, container);
+        base.WriteParameters(writer, parametersExceptValue);
     }
 }
