@@ -338,4 +338,101 @@ public class FreeBusyTest
 
         Assert.That(() => CalendarSerializer.Deserialize<Calendar>(ics), Throws.Exception);
     }
+
+    [Test, Category("FreeBusy")]
+    public void FreeBusyWithMultiplePeriodsParsesAllEntries()
+    {
+        const string ics = """
+            BEGIN:VCALENDAR
+            BEGIN:VFREEBUSY
+            FREEBUSY:19970308T160000Z/PT3H,19970308T200000Z/PT1H
+            END:VFREEBUSY
+            END:VCALENDAR
+            """;
+
+        var freeBusy = CalendarSerializer.Deserialize<Calendar>(ics)!.FreeBusy.Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(freeBusy.Entries, Has.Count.EqualTo(2));
+            Assert.That(
+                freeBusy.GetFreeBusyStatus(new CalDateTime(1997, 3, 8, 17, 0, 0, "UTC")),
+                Is.EqualTo(FreeBusyStatus.Busy));
+            Assert.That(
+                freeBusy.GetFreeBusyStatus(new CalDateTime(1997, 3, 8, 20, 30, 0, "UTC")),
+                Is.EqualTo(FreeBusyStatus.Busy));
+        }
+    }
+
+    [Test, Category("FreeBusy")]
+    public void FreeBusyWithMultiplePeriodsAppliesFbTypeToAllEntries()
+    {
+        const string singleLineIcs = """
+            BEGIN:VCALENDAR
+            BEGIN:VFREEBUSY
+            FREEBUSY;FBTYPE=BUSY-TENTATIVE:19970308T160000Z/PT3H,
+             19970308T200000Z/PT1H
+            END:VFREEBUSY
+            END:VCALENDAR
+            """;
+        const string separateLinesIcs = """
+            BEGIN:VCALENDAR
+            BEGIN:VFREEBUSY
+            FREEBUSY;FBTYPE=BUSY-TENTATIVE:19970308T160000Z/PT3H
+            FREEBUSY;FBTYPE=BUSY-TENTATIVE:19970308T200000Z/PT1H
+            END:VFREEBUSY
+            END:VCALENDAR
+            """;
+        const string explicitEndTimesIcs = """
+            BEGIN:VCALENDAR
+            BEGIN:VFREEBUSY
+            FREEBUSY;FBTYPE=BUSY-UNAVAILABLE:19970308T160000Z/19970308T190000Z,19970308T200000Z/19970308T210000Z
+            END:VFREEBUSY
+            END:VCALENDAR
+            """;
+
+        var singleLine = CalendarSerializer.Deserialize<Calendar>(singleLineIcs)!.FreeBusy.Single();
+        var separateLines = CalendarSerializer.Deserialize<Calendar>(separateLinesIcs)!.FreeBusy.Single();
+        var explicitEnd = CalendarSerializer.Deserialize<Calendar>(explicitEndTimesIcs)!.FreeBusy.Single();
+        var roundTripped = CalendarSerializer.Deserialize<Calendar>(
+            CalendarSerializer.Serialize(new Calendar { Children = { singleLine } })!)!.FreeBusy.Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(singleLine.Entries, Has.Count.EqualTo(2));
+            Assert.That(singleLine.Entries.Select(e => e.Status), Is.EqualTo(new[]
+            {
+                FreeBusyStatus.BusyTentative, FreeBusyStatus.BusyTentative
+            }));
+            Assert.That(
+                singleLine.GetFreeBusyStatus(new CalDateTime(1997, 3, 8, 20, 30, 0, "UTC")),
+                Is.EqualTo(FreeBusyStatus.BusyTentative));
+            Assert.That(separateLines.Entries, Has.Count.EqualTo(2));
+            Assert.That(
+                separateLines.GetFreeBusyStatus(new CalDateTime(1997, 3, 8, 20, 30, 0, "UTC")),
+                Is.EqualTo(FreeBusyStatus.BusyTentative));
+            Assert.That(explicitEnd.Entries, Has.Count.EqualTo(2));
+            Assert.That(
+                explicitEnd.GetFreeBusyStatus(new CalDateTime(1997, 3, 8, 20, 30, 0, "UTC")),
+                Is.EqualTo(FreeBusyStatus.BusyUnavailable));
+            Assert.That(roundTripped.Entries, Has.Count.EqualTo(2));
+            Assert.That(
+                roundTripped.GetFreeBusyStatus(new CalDateTime(1997, 3, 8, 20, 30, 0, "UTC")),
+                Is.EqualTo(FreeBusyStatus.BusyTentative));
+        }
+    }
+
+    [Test, Category("FreeBusy")]
+    public void InvalidSecondFreeBusyPeriodThrows()
+    {
+        const string ics = """
+            BEGIN:VCALENDAR
+            BEGIN:VFREEBUSY
+            FREEBUSY:19970308T160000Z/PT3H,invalid
+            END:VFREEBUSY
+            END:VCALENDAR
+            """;
+
+        Assert.That(() => CalendarSerializer.Deserialize<Calendar>(ics), Throws.TypeOf<System.Runtime.Serialization.SerializationException>());
+    }
 }

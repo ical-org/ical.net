@@ -42,6 +42,8 @@ public sealed class CalendarReader
     /// </summary>
     public long LineNumber => _lineNumber;
 
+    internal bool HasRemainingValue => !_contentLine.IsEmpty;
+
     private static readonly Encoding _encoding = Encoding.UTF8;
 
     private readonly Stream _input;
