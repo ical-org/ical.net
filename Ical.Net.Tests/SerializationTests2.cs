@@ -596,4 +596,150 @@ public class SerializationTests2
         Assert.That(calendar!.Events, Has.Count.EqualTo(1));
         Assert.That(calendar.Events.Single().Start, Is.TypeOf<CalDateTime>());
     }
+
+    [Test]
+    public void DeserializeParameterNamesCaseInsensitively()
+    {
+        var ics = """
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            DTSTART;tzid=Europe/Berlin:20270101T120000
+            ATTENDEE;cn=Jane:mailto:jane@example.com
+            END:VEVENT
+            END:VCALENDAR
+            """;
+
+        var calendar = CalendarSerializer.Deserialize<Calendar>(ics);
+        var serialized = CalendarSerializer.Serialize(calendar);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(calendar.Events.Single().Start!.TzId, Is.EqualTo("Europe/Berlin"));
+            Assert.That(calendar.Events.Single().Attendees.Single().CommonName, Is.EqualTo("Jane"));
+            Assert.That(serialized, Does.Contain("DTSTART;TZID=Europe/Berlin:20270101T120000"));
+        }
+    }
+
+    [Test]
+    public void ParameterNamesAddedInCodeMatchCaseInsensitively()
+    {
+        // Properties and data types use different parameter collection implementations
+        IParameterCollection[] collections = [new CalendarProperty().Parameters, new Attendee().Parameters];
+
+        foreach (var parameters in collections)
+        {
+            parameters.Add("cn", "Jane");
+            parameters.Set("CN", "John");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(parameters.Count, Is.EqualTo(1));
+                Assert.That(parameters.ContainsKey("CN"), Is.True);
+                Assert.That(parameters.Get("Cn"), Is.EqualTo("John"));
+                Assert.That(parameters.GetMany("CN"), Is.EqualTo(new[] { "John" }));
+            }
+
+            parameters.Remove("cN");
+            Assert.That(parameters, Is.Empty);
+        }
+    }
+
+    [Test]
+    public void DeserializeOtherParameterNamesCaseInsensitively()
+    {
+        var ics = """
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            RECURRENCE-ID;tzid=Europe/Berlin;range=THISANDFUTURE:20270101T120000
+            ATTENDEE;partstat=ACCEPTED:mailto:jane@example.com
+            ATTACH;value=BINARY;encoding=BASE64:SGVsbG8=
+            BEGIN:VALARM
+            TRIGGER;related=END:-PT15M
+            END:VALARM
+            BEGIN:VALARM
+            TRIGGER;value=DATE-TIME:20270101T110000Z
+            END:VALARM
+            END:VEVENT
+            BEGIN:VFREEBUSY
+            FREEBUSY;fbtype=FREE:20270101T120000Z/PT1H
+            END:VFREEBUSY
+            END:VCALENDAR
+            """;
+
+        var calendar = CalendarSerializer.Deserialize<Calendar>(ics);
+        var serialized = CalendarSerializer.Serialize(calendar).Replace("\r\n ", "");
+
+        var calendarEvent = calendar.Events.Single();
+        var triggers = calendarEvent.Alarms.Select(x => x.Trigger!).ToList();
+        var freeBusy = calendar.Children.OfType<FreeBusy>().Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(calendarEvent.RecurrenceIdentifier!.Range, Is.EqualTo(RecurrenceRange.ThisAndFuture));
+            Assert.That(calendarEvent.RecurrenceIdentifier.StartTime.TzId, Is.EqualTo("Europe/Berlin"));
+            Assert.That(calendarEvent.Attendees.Single().ParticipationStatus, Is.EqualTo(EventParticipationStatus.Accepted));
+            Assert.That(calendarEvent.Attachments.Single().Data, Is.EqualTo("Hello"u8.ToArray()));
+            Assert.That(triggers[0].Related, Is.EqualTo(TriggerRelation.End));
+            Assert.That(triggers[1].DateTime, Is.EqualTo(new CalDateTime(2027, 1, 1, 11, 0, 0, CalDateTime.UtcTzId)));
+            Assert.That(freeBusy.Entries.Single().Status, Is.EqualTo(FreeBusyStatus.Free));
+
+            Assert.That(serialized, Does.Contain("\r\nRECURRENCE-ID;TZID=Europe/Berlin;RANGE=THISANDFUTURE:20270101T120000\r\n"));
+            Assert.That(serialized, Does.Contain("\r\nATTENDEE;partstat=ACCEPTED:mailto:jane@example.com\r\n"));
+            Assert.That(serialized, Does.Contain("\r\nATTACH;VALUE=BINARY;ENCODING=BASE64:SGVsbG8=\r\n"));
+            Assert.That(serialized, Does.Contain("\r\nTRIGGER;related=END:-PT15M\r\n"));
+            Assert.That(serialized, Does.Contain("\r\nTRIGGER;VALUE=DATE-TIME:20270101T110000Z\r\n"));
+            Assert.That(serialized, Does.Contain("\r\nFREEBUSY;FBTYPE=FREE:20270101T120000Z/PT1H\r\n"));
+        }
+    }
+
+    [Test]
+    public void ParametersDerivedFromTheValueAreWrittenOnce()
+    {
+        var ics = """
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            RECURRENCE-ID;TZID=Europe/Berlin;RANGE=THISANDFUTURE:20270101T120000
+            BEGIN:VALARM
+            TRIGGER;VALUE=DATE-TIME:20270101T110000Z
+            END:VALARM
+            BEGIN:VALARM
+            TRIGGER;VALUE=DURATION:-PT15M
+            END:VALARM
+            END:VEVENT
+            END:VCALENDAR
+            """;
+
+        var calendar = CalendarSerializer.Deserialize<Calendar>(ics);
+        var serialized = CalendarSerializer.Serialize(calendar).Replace("\r\n ", "");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(serialized, Does.Contain("\r\nRECURRENCE-ID;TZID=Europe/Berlin;RANGE=THISANDFUTURE:20270101T120000\r\n"));
+            Assert.That(serialized, Does.Contain("\r\nTRIGGER;VALUE=DATE-TIME:20270101T110000Z\r\n"));
+            Assert.That(serialized, Does.Contain("\r\nTRIGGER:-PT15M\r\n"));
+        }
+    }
+
+    [Test]
+    public void ChangingADurationTriggerToDateTimeReplacesTheValueParameter()
+    {
+        var ics = """
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            BEGIN:VALARM
+            TRIGGER;VALUE=DURATION:-PT15M
+            END:VALARM
+            END:VEVENT
+            END:VCALENDAR
+            """;
+
+        var calendar = CalendarSerializer.Deserialize<Calendar>(ics);
+        var trigger = calendar.Events.Single().Alarms.Single().Trigger!;
+        trigger.Duration = null;
+        trigger.DateTime = new CalDateTime(2027, 1, 1, 11, 0, 0, CalDateTime.UtcTzId);
+
+        var serialized = CalendarSerializer.Serialize(calendar);
+
+        Assert.That(serialized, Does.Contain("\r\nTRIGGER;VALUE=DATE-TIME:20270101T110000Z\r\n"));
+    }
 }
