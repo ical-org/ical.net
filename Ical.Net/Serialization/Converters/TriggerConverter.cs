@@ -3,6 +3,9 @@
 // Licensed under the MIT license.
 //
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Ical.Net.DataTypes;
 
 namespace Ical.Net.Serialization.Converters;
@@ -48,5 +51,17 @@ internal class TriggerConverter : CalendarPropertyConverter<Trigger>
         {
             writer.WriteValue(string.Empty);
         }
+    }
+
+    public override void WriteParameters(CalendarWriter writer, IEnumerable<CalendarParameter> parameters, ICalendarParameterCollectionContainer container)
+    {
+        // VALUE=DATE-TIME and VALUE=DATE are written based on the property value.
+        // An explicit VALUE=DURATION is preserved, unless a date-time is written.
+        var isDateTime = container is Trigger { DateTime: not null };
+        parameters = parameters
+            .Where(x => !x.Name.Equals("VALUE", StringComparison.OrdinalIgnoreCase)
+                || (!isDateTime && string.Equals(x.Value, "DURATION", StringComparison.OrdinalIgnoreCase)));
+
+        base.WriteParameters(writer, parameters, container);
     }
 }
