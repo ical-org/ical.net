@@ -853,4 +853,200 @@ public class VTimeZoneTest(SerializerVersion serializerVersion)
             Assert.That(() => CalendarTimeZoneProviders.Combine(new Calendar().CreateTimeZoneProvider()).GetSystemDefault(), Throws.TypeOf<DateTimeZoneNotFoundException>());
         }
     }
+
+    [Test, Category("VTimeZone")]
+    public void EventBeforeFirstOnsetUsesEarliestOffsetFrom()
+    {
+        var cal = CreateCalendarWithCustomEvent(new CalDateTime(1990, 6, 1, 10, 0, 0, "Custom"));
+        cal.Events[0]!.RecurrenceRule = new RecurrenceRule(FrequencyType.Yearly);
+        // The block with the earliest onset is not listed first
+        cal.AddTimeZone(CreateCustomTimeZone(
+            ("STANDARD", new CalDateTime(2007, 11, 4, 2, 0, 0), -4, -5, "FREQ=YEARLY;BYDAY=1SU;BYMONTH=11"),
+            ("DAYLIGHT", new CalDateTime(2007, 3, 11, 2, 0, 0), -5, -4, "FREQ=YEARLY;BYDAY=2SU;BYMONTH=3")));
+
+        var starts = cal.GetOccurrences(DateTimeZone.Utc).Take(19).Select(x => x.Start.ToInstant()).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(starts[0], Is.EqualTo(Instant.FromUtc(1990, 6, 1, 15, 0)));
+            Assert.That(starts[16], Is.EqualTo(Instant.FromUtc(2006, 6, 1, 15, 0)));
+            Assert.That(starts[17], Is.EqualTo(Instant.FromUtc(2007, 6, 1, 14, 0)));
+            Assert.That(starts[18], Is.EqualTo(Instant.FromUtc(2008, 6, 1, 14, 0)));
+        }
+    }
+
+    [Test, Category("VTimeZone")]
+    public void IntervalBeforeFirstOnsetEndsAtFirstOnset()
+    {
+        var tz = CreateCustomTimeZone(
+            ("DAYLIGHT", new CalDateTime(2007, 3, 11, 2, 0, 0), -5, -4, "FREQ=YEARLY;BYDAY=2SU;BYMONTH=3"),
+            ("STANDARD", new CalDateTime(2007, 11, 4, 2, 0, 0), -4, -5, "FREQ=YEARLY;BYDAY=1SU;BYMONTH=11"))
+            .ToDateTimeZone();
+        var firstOnset = Instant.FromUtc(2007, 3, 11, 7, 0);
+
+        var longBefore = tz.GetZoneInterval(Instant.FromUtc(1601, 1, 1, 0, 0));
+        var before = tz.GetZoneInterval(firstOnset - NodaTime.Duration.Epsilon);
+        var after = tz.GetZoneInterval(firstOnset);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(longBefore, Is.EqualTo(before));
+            Assert.That(before.HasStart, Is.False);
+            Assert.That(before.End, Is.EqualTo(firstOnset));
+            Assert.That(before.WallOffset, Is.EqualTo(Offset.FromHours(-5)));
+            Assert.That(after.Start, Is.EqualTo(firstOnset));
+            Assert.That(after.WallOffset, Is.EqualTo(Offset.FromHours(-4)));
+        }
+    }
+
+    [Test, Category("VTimeZone")]
+    public void SingleObservanceUsesOffsetFromBeforeOnset()
+    {
+        var tz = CreateCustomTimeZone(("STANDARD", new CalDateTime(2007, 3, 11, 2, 0, 0), -5, -4, null))
+            .ToDateTimeZone();
+        var onset = Instant.FromUtc(2007, 3, 11, 7, 0);
+
+        var before = tz.GetZoneInterval(Instant.FromUtc(1990, 1, 1, 0, 0));
+        var after = tz.GetZoneInterval(onset);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(before.HasStart, Is.False);
+            Assert.That(before.End, Is.EqualTo(onset));
+            Assert.That(before.WallOffset, Is.EqualTo(Offset.FromHours(-5)));
+            Assert.That(after.Start, Is.EqualTo(onset));
+            Assert.That(after.HasEnd, Is.False);
+            Assert.That(after.WallOffset, Is.EqualTo(Offset.FromHours(-4)));
+        }
+    }
+
+    [Test, Category("VTimeZone")]
+    public void OneTimeChangesOnlyUseOffsetFromBeforeFirstOnset()
+    {
+        var tz = CreateCustomTimeZone(
+            ("STANDARD", new CalDateTime(2000, 1, 1, 0, 0, 0), 1, 2, null),
+            ("STANDARD", new CalDateTime(2010, 1, 1, 0, 0, 0), 2, 3, null))
+            .ToDateTimeZone();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tz.GetUtcOffset(Instant.FromUtc(1990, 1, 1, 0, 0)), Is.EqualTo(Offset.FromHours(1)));
+            // Changes more than a year in the past are not found. That must not
+            // be mistaken for a date before the first onset.
+            Assert.That(() => tz.GetUtcOffset(Instant.FromUtc(2009, 6, 1, 0, 0)), Throws.InvalidOperationException);
+            Assert.That(() => tz.GetUtcOffset(Instant.FromUtc(2020, 1, 1, 0, 0)), Throws.InvalidOperationException);
+        }
+    }
+
+    [TestCase("AddTimeZone")]
+    [TestCase("TimeZones")]
+    [TestCase("AddChild")]
+    [Category("VTimeZone")]
+    public void TimeZoneAddedAfterEvaluationIsFound(string method)
+    {
+        var cal = new Calendar();
+        cal.Events.Add(new CalendarEvent { Start = new CalDateTime(2024, 1, 1, 10, 0, 0, "Europe/Berlin") });
+        Assert.That(cal.GetOccurrences(DateTimeZone.Utc).Count(), Is.EqualTo(1));
+
+        var tz = CreateFixedTimeZone(3);
+        switch (method)
+        {
+            case "AddTimeZone": cal.AddTimeZone(tz); break;
+            case "TimeZones": cal.TimeZones.Add(tz); break;
+            case "AddChild": cal.AddChild(tz); break;
+        }
+        cal.Events.Add(new CalendarEvent { Start = new CalDateTime(2024, 1, 2, 10, 0, 0, "Custom") });
+
+        var starts = cal.GetOccurrences(DateTimeZone.Utc).Select(x => x.Start.ToInstant());
+
+        Assert.That(starts, Is.EqualTo(new[] { Instant.FromUtc(2024, 1, 1, 9, 0), Instant.FromUtc(2024, 1, 2, 7, 0) }));
+    }
+
+    [TestCase("TimeZones.Remove")]
+    [TestCase("TimeZones.Clear")]
+    [TestCase("RemoveChild")]
+    [TestCase("Children.Clear")]
+    [Category("VTimeZone")]
+    public void TimeZoneRemovedAfterEvaluationIsNotFound(string method)
+    {
+        var cal = CreateCalendarWithCustomEvent(new CalDateTime(2024, 1, 1, 10, 0, 0, "Custom"));
+        var tz = cal.AddTimeZone(CreateFixedTimeZone(3));
+        Assert.That(cal.GetOccurrences(DateTimeZone.Utc).Count(), Is.EqualTo(1));
+
+        switch (method)
+        {
+            case "TimeZones.Remove": cal.TimeZones.Remove(tz); break;
+            case "TimeZones.Clear": cal.TimeZones.Clear(); break;
+            case "RemoveChild": cal.RemoveChild(tz); break;
+            case "Children.Clear": cal.Children.Clear(); break;
+        }
+
+        Assert.That(cal.TimeZoneProvider.GetZoneOrNull("Custom"), Is.Null);
+    }
+
+    [Test, Category("VTimeZone")]
+    public void TimeZoneReplacedAfterEvaluationUsesNewOffset()
+    {
+        var cal = CreateCalendarWithCustomEvent(new CalDateTime(2024, 1, 1, 10, 0, 0, "Custom"));
+        var tz = cal.AddTimeZone(CreateFixedTimeZone(3));
+        Assert.That(cal.GetOccurrences(DateTimeZone.Utc).Single().Start.ToInstant(), Is.EqualTo(Instant.FromUtc(2024, 1, 1, 7, 0)));
+
+        cal.TimeZones.Remove(tz);
+        cal.TimeZones.Add(CreateFixedTimeZone(5));
+
+        Assert.That(cal.GetOccurrences(DateTimeZone.Utc).Single().Start.ToInstant(), Is.EqualTo(Instant.FromUtc(2024, 1, 1, 5, 0)));
+    }
+
+    [Test, Category("VTimeZone")]
+    public void DefaultTimeZoneProviderIsKeptWhenOtherComponentsChange()
+    {
+        var cal = new Calendar();
+        cal.AddTimeZone(CreateFixedTimeZone(3));
+        var provider = cal.TimeZoneProvider;
+
+        cal.Events.Add(new CalendarEvent());
+
+        Assert.That(cal.TimeZoneProvider, Is.SameAs(provider));
+    }
+
+    [Test, Category("VTimeZone")]
+    public void CallerSetTimeZoneProviderIsKeptWhenTimeZonesChange()
+    {
+        var cal = new Calendar();
+        // Replace a default provider that has already been created
+        Assert.That(cal.TimeZoneProvider.GetZoneOrNull("Custom"), Is.Null);
+        cal.TimeZoneProvider = DateTimeZoneProviders.Tzdb;
+
+        var tz = cal.AddTimeZone(CreateFixedTimeZone(3));
+        Assert.That(cal.TimeZoneProvider, Is.SameAs(DateTimeZoneProviders.Tzdb));
+
+        cal.TimeZones.Remove(tz);
+        Assert.That(cal.TimeZoneProvider, Is.SameAs(DateTimeZoneProviders.Tzdb));
+    }
+
+    private static Calendar CreateCalendarWithCustomEvent(CalDateTime start)
+    {
+        var cal = new Calendar();
+        cal.Events.Add(new CalendarEvent { Start = start });
+        return cal;
+    }
+
+    private static VTimeZone CreateFixedTimeZone(int offset)
+        => CreateCustomTimeZone(("STANDARD", new CalDateTime(1970, 1, 1, 0, 0, 0), offset, offset, null));
+
+    private static VTimeZone CreateCustomTimeZone(params (string Name, CalDateTime Start, int From, int To, string? Rule)[] infos)
+    {
+        var tz = new VTimeZone("Custom");
+        foreach (var info in infos)
+        {
+            tz.AddChild(new VTimeZoneInfo(info.Name)
+            {
+                Start = info.Start,
+                OffsetFrom = new UtcOffset(TimeSpan.FromHours(info.From)),
+                OffsetTo = new UtcOffset(TimeSpan.FromHours(info.To)),
+                RecurrenceRule = info.Rule == null ? null : new RecurrenceRule(info.Rule)
+            });
+        }
+        return tz;
+    }
 }

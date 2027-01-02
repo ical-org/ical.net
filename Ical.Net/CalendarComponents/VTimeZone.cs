@@ -507,6 +507,11 @@ public class VTimeZone : CalendarComponent
                     .WithOffset(Offset.FromTimeSpan(info.OffsetFrom!.Offset))
                     .ToInstant();
 
+                if (start > instant)
+                {
+                    return CreateIntervalBefore(info, start.Value);
+                }
+
                 // No end
                 end = null;
             }
@@ -518,17 +523,7 @@ public class VTimeZone : CalendarComponent
                     .InUtc()
                     .ToInstant();
 
-                // Evaluate each VTIMEZONE event in its fixed-offset time zone
-                var timeZoneChanges = CollectionHelpers.OrderedMergeMany(
-                    intervals.Select(x => {
-                        var offset = Offset.FromTimeSpan(x.OffsetFrom!.Offset);
-                        var fixedOffsetTz = ForOffset(offset);
-
-                        return x.GetOccurrences(fixedOffsetTz, previousYear);
-                    })
-                );
-
-                foreach (var occurrence in timeZoneChanges)
+                foreach (var occurrence in GetTimeZoneChanges(previousYear))
                 {
                     var changeInstant = occurrence.Start.ToInstant();
 
@@ -547,7 +542,16 @@ public class VTimeZone : CalendarComponent
 
             if (info == null)
             {
-                throw new InvalidOperationException("Could not find zone interval");
+                // No change was found in the past year. Only use the offset
+                // before the first change if there are no earlier changes at all.
+                var firstChange = GetTimeZoneChanges(null).FirstOrDefault();
+
+                if (firstChange == null || firstChange.Start.ToInstant() <= instant)
+                {
+                    throw new InvalidOperationException("Could not find zone interval");
+                }
+
+                return CreateIntervalBefore((VTimeZoneInfo) firstChange.Source, firstChange.Start.ToInstant());
             }
 
             var name = info.TimeZoneName ?? "Unknown";
@@ -560,5 +564,24 @@ public class VTimeZone : CalendarComponent
 
             return new ZoneInterval(name, start, end, wallOffset, savings);
         }
+
+        /// <summary>
+        /// Creates the interval before the first change of the time zone.
+        /// </summary>
+        private static ZoneInterval CreateIntervalBefore(VTimeZoneInfo firstInfo, Instant firstChange)
+            => new("Unknown", null, firstChange, Offset.FromTimeSpan(firstInfo.OffsetFrom!.Offset), Offset.Zero);
+
+        /// <summary>
+        /// Evaluates each VTIMEZONE event in its fixed-offset time zone.
+        /// </summary>
+        private IEnumerable<Occurrence> GetTimeZoneChanges(Instant? startTime)
+            => CollectionHelpers.OrderedMergeMany(
+                intervals.Select(x => {
+                    var offset = Offset.FromTimeSpan(x.OffsetFrom!.Offset);
+                    var fixedOffsetTz = ForOffset(offset);
+
+                    return x.GetOccurrences(fixedOffsetTz, startTime);
+                })
+            );
     }
 }

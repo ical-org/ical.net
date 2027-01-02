@@ -448,11 +448,19 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
     private readonly object _timeZoneProviderLock = new();
 #endif
 
+    // The VTIMEZONE components the default provider was created from,
+    // or null if the provider was set by the caller.
+    private List<ICalendarObject>? _defaultProviderTimeZones;
+
     /// <summary>
     /// The <see cref="IDateTimeZoneProvider"/> used during evaluation of
     /// components within this calendar. The default provider is
     /// <see cref="CalendarTimeZoneProviders.TzdbWithAliases"/>
     /// with this calendar's VTIMEZONE components as the fallback.
+    /// <para/>
+    /// The default provider is recreated when VTIMEZONE components are added
+    /// or removed, but not when an existing component is modified. A provider
+    /// that was set explicitly is always kept.
     /// </summary>
     public IDateTimeZoneProvider TimeZoneProvider
     {
@@ -460,13 +468,33 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
         {
             lock (_timeZoneProviderLock)
             {
-                return field ??= CalendarTimeZoneProviders
-                    .Combine(CalendarTimeZoneProviders.TzdbWithAliases, CreateTimeZoneProvider());
+                if (field != null && _defaultProviderTimeZones == null)
+                {
+                    return field;
+                }
+
+                var timeZones = Children.AllOf(Components.Timezone).ToList();
+
+                // Compare references because calendar objects with the same name can be equal
+                if (field == null
+                    || timeZones.Count != _defaultProviderTimeZones!.Count
+                    || !timeZones.Zip(_defaultProviderTimeZones, ReferenceEquals).All(same => same))
+                {
+                    field = CalendarTimeZoneProviders
+                        .Combine(CalendarTimeZoneProviders.TzdbWithAliases, CreateTimeZoneProvider());
+                    _defaultProviderTimeZones = timeZones;
+                }
+
+                return field;
             }
         }
         set
         {
-            lock (_timeZoneProviderLock) { field = value; }
+            lock (_timeZoneProviderLock)
+            {
+                field = value;
+                _defaultProviderTimeZones = null;
+            }
         }
     }
 
