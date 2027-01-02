@@ -10,6 +10,7 @@ using System.Linq;
 using System.Runtime.Serialization;
 using System.Text;
 using Ical.Net.CalendarComponents;
+using Ical.Net.Collections;
 using Ical.Net.DataTypes;
 using Ical.Net.Evaluation;
 using Ical.Net.Proxies;
@@ -93,6 +94,7 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
         _mJournals = new CalendarObjectListProxy<Journal>(Children);
         _mFreeBusy = new UniqueComponentListProxy<FreeBusy>(Children);
         _mTimeZones = new CalendarObjectListProxy<VTimeZone>(Children);
+        Children.ItemAdded += Children_ItemAdded;
     }
 
     protected override void OnDeserializing(StreamingContext context)
@@ -359,6 +361,30 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
         throw new ArgumentException($"Creating {typeof(T).FullName} failed.");
     }
 
+    /// <summary>
+    /// Adds the contents of another <see cref="Calendar"/> that do not exist in this one yet.
+    /// Objects of other types are ignored.
+    /// <list type="bullet">
+    /// <item><description>
+    /// Components with a UID are skipped if this calendar already has one with the same UID and
+    /// RECURRENCE-ID, even if the other one has a higher SEQUENCE. RECURRENCE-IDs with a known
+    /// time zone are compared by instant. Components without a UID are not added.
+    /// </description></item>
+    /// <item><description>
+    /// VTIMEZONEs are skipped if this calendar already has one with the same TZID.
+    /// </description></item>
+    /// <item><description>
+    /// METHOD, VERSION, PRODID and CALSCALE are overwritten. Other properties are only added
+    /// if this calendar has no property with the same name.
+    /// </description></item>
+    /// </list>
+    /// </summary>
+    /// <remarks>
+    /// Added objects are not copied, so both calendars share them afterwards.
+    /// The <see cref="TimeZoneProvider"/> of the other calendar is not merged. Set it on this
+    /// calendar if the added components need it.
+    /// </remarks>
+    /// <param name="obj">The calendar to merge into this one.</param>
     public virtual void MergeWith(IMergeable obj)
     {
         if (obj is not Calendar c)
@@ -376,20 +402,35 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
             Properties.Add(p);
         }
 
-        foreach (var child in c.Children)
+        // Add time zones first, so that recurrence IDs resolve as they do after the merge
+        foreach (var child in c.Children.Where(x => x is not IUniqueComponent))
         {
-            if (child is IUniqueComponent component)
-            {
-                if (component.Uid != null && !UniqueComponents.ContainsKey(component.Uid))
-                {
-                    this.AddChild(child);
-                }
-            }
-            else
+            if (child is not VTimeZone timeZone || TimeZones.All(x => x.TzId != timeZone.TzId))
             {
                 this.AddChild(child);
             }
         }
+
+        var existingKeys = new HashSet<(string?, RecurrenceRange?, object?)>(UniqueComponents.Select(GetMergeKey));
+
+        foreach (var component in c.UniqueComponents)
+        {
+            if (component.Uid != null && !existingKeys.Contains(GetMergeKey(component)))
+            {
+                this.AddChild(component);
+            }
+        }
+    }
+
+    private (string? Uid, RecurrenceRange? Range, object? Start) GetMergeKey(IUniqueComponent component)
+    {
+        var recurrenceId = (component as IRecurrable)?.RecurrenceIdentifier;
+        var start = recurrenceId?.StartTime;
+
+        // Floating values and unknown time zones have no instant to compare
+        return (component.Uid, recurrenceId?.Range, start?.TzId is { } tzId && TimeZoneProvider.GetZoneOrNull(tzId) is not null
+            ? start.ToZonedDateTime(TimeZoneProvider).ToInstant()
+            : start);
     }
 
     public virtual FreeBusy? GetFreeBusy(DateTimeZone timeZone, FreeBusy freeBusyRequest) => CalendarComponents.FreeBusy.Create(this, timeZone, freeBusyRequest);
@@ -448,6 +489,8 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
     private readonly object _timeZoneProviderLock = new();
 #endif
 
+    private IDateTimeZoneProvider? _defaultTimeZoneProvider;
+
     /// <summary>
     /// The <see cref="IDateTimeZoneProvider"/> used during evaluation of
     /// components within this calendar. The default provider is
@@ -460,13 +503,22 @@ public class Calendar : CalendarComponent, IGetOccurrencesTyped, IGetFreeBusy, I
         {
             lock (_timeZoneProviderLock)
             {
-                return field ??= CalendarTimeZoneProviders
-                    .Combine(CalendarTimeZoneProviders.TzdbWithAliases, CreateTimeZoneProvider());
+                return field ?? (_defaultTimeZoneProvider ??= CalendarTimeZoneProviders
+                    .Combine(CalendarTimeZoneProviders.TzdbWithAliases, CreateTimeZoneProvider()));
             }
         }
         set
         {
             lock (_timeZoneProviderLock) { field = value; }
+        }
+    }
+
+    private void Children_ItemAdded(object? sender, ObjectEventArgs<ICalendarObject, int> e)
+    {
+        if (e.First is VTimeZone)
+        {
+            // The default provider only knows the VTIMEZONEs present when it was created
+            lock (_timeZoneProviderLock) { _defaultTimeZoneProvider = null; }
         }
     }
 
