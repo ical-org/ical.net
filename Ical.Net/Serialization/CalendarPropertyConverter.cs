@@ -22,7 +22,7 @@ public abstract class CalendarPropertyConverter
 
     internal abstract object? ReadObject(CalendarReader reader, IParameterCollection parameters);
 
-    internal abstract void WriteObject(CalendarWriter writer, object value);
+    internal abstract void WriteObject(CalendarWriter writer, object value, IParameterCollection parameters);
 
     internal abstract void WriteObjectParameters(CalendarWriter writer, ICalendarParameterCollectionContainer container);
 
@@ -163,7 +163,7 @@ public abstract class CalendarPropertyConverter
 
         try
         {
-            WriteObject(writer, propertyValue);
+            WriteObject(writer, propertyValue, property.Parameters);
         }
         catch (InvalidCastException)
         {

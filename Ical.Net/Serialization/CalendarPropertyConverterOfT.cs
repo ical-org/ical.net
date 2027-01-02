@@ -51,7 +51,7 @@ public abstract class CalendarPropertyConverter<T> : CalendarPropertyConverter
     internal sealed override object? ReadObject(CalendarReader reader, IParameterCollection parameters)
         => Read(reader, parameters);
 
-    internal sealed override void WriteObject(CalendarWriter writer, object value)
+    internal override void WriteObject(CalendarWriter writer, object value, IParameterCollection parameters)
         => Write(writer, (T)value);
 
     internal sealed override void WriteObjectParameters(CalendarWriter writer, ICalendarParameterCollectionContainer container)

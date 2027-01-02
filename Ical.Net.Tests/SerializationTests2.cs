@@ -302,6 +302,44 @@ public class SerializationTests2
     }
 
     [Test]
+    [TestCase("CONFERENCE;VALUE=URI;FEATURE=PHONE", "tel:+1-412-555-0123,,,654321")]
+    [TestCase("CONFERENCE;VALUE=URI;FEATURE=VIDEO", "https://video-chat.example.com/;group-id=1234")]
+    [TestCase("X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-TITLE=Berlin", "geo:52.520008,13.404954")]
+    [TestCase("X-LOWER;VALUE=uri", "geo:52.520008,13.404954")]
+    [TestCase("X-DATES;VALUE=DATE", "20260101,20260102")]
+    [TestCase("X-RULE;VALUE=RECUR", "FREQ=WEEKLY;BYDAY=MO,TU")]
+    [TestCase("X-OTHER;VALUE=X-TYPE", @"a\b,c\,d;e")]
+    [TestCase("X-BIN;VALUE=BINARY;ENCODING=BASE64", "SGksIHRoZXJlOyBmcmllbmQKbmV3")]
+    public void CustomPropertyKeepsNonTextValue(string nameAndParameters, string value)
+    {
+        var ics = $"BEGIN:VEVENT\r\n{nameAndParameters}:{value}\r\nEND:VEVENT\r\n";
+
+        var ev = CalendarSerializer.Deserialize<CalendarEvent>(ics);
+        var name = nameAndParameters.Split(';')[0];
+        var expected = nameAndParameters.EndsWith("BASE64")
+            ? Encoding.UTF8.GetString(Convert.FromBase64String(value)) : value;
+        var unfolded = CalendarSerializer.Serialize(ev).Replace("\r\n ", "");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ev.Properties.Get<string>(name), Is.EqualTo(expected));
+            Assert.That(unfolded, Does.Contain($"\r\n{nameAndParameters}:{value}\r\n"));
+        }
+    }
+
+    [Test]
+    public void CustomPropertyThrowsForLineBreakInNonTextValue()
+    {
+        var prop = new CalendarProperty("X-TEST", "https://example.com/\r\nSUMMARY:injected");
+        prop.AddParameter("VALUE", "URI");
+
+        var ev = new CalendarEvent();
+        ev.AddProperty(prop);
+
+        Assert.That(() => CalendarSerializer.Serialize(ev), Throws.TypeOf<SerializationException>());
+    }
+
+    [Test]
     public void CustomPropertyWithIntegerType()
     {
         var ev = new CalendarEvent();
