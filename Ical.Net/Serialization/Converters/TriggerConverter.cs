@@ -46,12 +46,6 @@ internal class TriggerConverter : CalendarPropertyConverter<Trigger>
         }
         else if (value.Duration is { } duration)
         {
-            // DURATION is the default VALUE type, so it is only written if given explicitly
-            if (string.Equals(value.Parameters.Get(ValueParameter), "DURATION", StringComparison.OrdinalIgnoreCase))
-            {
-                writer.WriteParameter(ValueParameter, "DURATION");
-            }
-
             writer.WriteValue(duration);
         }
         else

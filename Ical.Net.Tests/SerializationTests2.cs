@@ -716,7 +716,7 @@ public class SerializationTests2
         {
             Assert.That(serialized, Does.Contain("\r\nRECURRENCE-ID;TZID=Europe/Berlin;RANGE=THISANDFUTURE:20270101T120000\r\n"));
             Assert.That(serialized, Does.Contain("\r\nTRIGGER;VALUE=DATE-TIME:20270101T110000Z\r\n"));
-            Assert.That(serialized, Does.Contain("\r\nTRIGGER;VALUE=DURATION:-PT15M\r\n"));
+            Assert.That(serialized, Does.Contain("\r\nTRIGGER:-PT15M\r\n"));
         }
     }
 
