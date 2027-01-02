@@ -12,13 +12,15 @@ namespace Ical.Net.Serialization.Converters;
 
 internal class TriggerConverter : CalendarPropertyConverter<Trigger>
 {
+    private const string ValueParameter = "VALUE";
+
     public override Trigger? Read(CalendarReader reader, IParameterCollection parameters)
     {
         var valueStr = reader.GetTextValue();
 
         var t = new Trigger();
 
-        if (parameters.Get("VALUE") is { } valueType && valueType is "DATE-TIME" or "DATE")
+        if (parameters.Get(ValueParameter) is { } valueType && valueType is "DATE-TIME" or "DATE")
         {
             t.DateTime = CalDateTime.Parse(valueStr, tzId: null);
         }
@@ -39,12 +41,17 @@ internal class TriggerConverter : CalendarPropertyConverter<Trigger>
     {
         if (value.DateTime is { } dt)
         {
-            writer.WriteParameter("VALUE", dt.HasTime ? "DATE-TIME" : "DATE");
+            writer.WriteParameter(ValueParameter, dt.HasTime ? "DATE-TIME" : "DATE");
             writer.WriteValue(dt);
         }
         else if (value.Duration is { } duration)
         {
-            // DURATION is the default VALUE type
+            // DURATION is the default VALUE type, so it is only written if given explicitly
+            if (string.Equals(value.Parameters.Get(ValueParameter), "DURATION", StringComparison.OrdinalIgnoreCase))
+            {
+                writer.WriteParameter(ValueParameter, "DURATION");
+            }
+
             writer.WriteValue(duration);
         }
         else
@@ -55,12 +62,10 @@ internal class TriggerConverter : CalendarPropertyConverter<Trigger>
 
     public override void WriteParameters(CalendarWriter writer, IEnumerable<CalendarParameter> parameters, ICalendarParameterCollectionContainer container)
     {
-        // VALUE=DATE-TIME and VALUE=DATE are written based on the property value.
-        // An explicit VALUE=DURATION is preserved, unless a date-time is written.
-        var isDateTime = container is Trigger { DateTime: not null };
+        // Exclude VALUE parameter because it is
+        // written based on the property value.
         parameters = parameters
-            .Where(x => !x.Name.Equals("VALUE", StringComparison.OrdinalIgnoreCase)
-                || (!isDateTime && string.Equals(x.Value, "DURATION", StringComparison.OrdinalIgnoreCase)));
+            .Where(x => !x.Name.Equals(ValueParameter, StringComparison.OrdinalIgnoreCase));
 
         base.WriteParameters(writer, parameters, container);
     }
