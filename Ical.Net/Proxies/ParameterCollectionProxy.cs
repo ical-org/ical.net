@@ -31,7 +31,7 @@ internal class ParameterCollectionProxy : GroupedCollectionProxy<string, Calenda
 
     public virtual string? Get(string name)
     {
-        var parameter = RealObject.FirstOrDefault(o => string.Equals(o.Name, name, StringComparison.Ordinal));
+        var parameter = RealObject.FirstOrDefault(o => string.Equals(o.Name, name, StringComparison.OrdinalIgnoreCase));
 
         return parameter?.Value;
     }
@@ -40,7 +40,7 @@ internal class ParameterCollectionProxy : GroupedCollectionProxy<string, Calenda
 
     public virtual void Set(string name, string? value)
     {
-        var parameter = RealObject.FirstOrDefault(o => string.Equals(o.Name, name, StringComparison.Ordinal));
+        var parameter = RealObject.FirstOrDefault(o => string.Equals(o.Name, name, StringComparison.OrdinalIgnoreCase));
 
         if (parameter == null)
         {
@@ -54,7 +54,7 @@ internal class ParameterCollectionProxy : GroupedCollectionProxy<string, Calenda
 
     public virtual void Set(string name, IEnumerable<string?> values)
     {
-        var parameter = RealObject.FirstOrDefault(o => string.Equals(o.Name, name, StringComparison.Ordinal));
+        var parameter = RealObject.FirstOrDefault(o => string.Equals(o.Name, name, StringComparison.OrdinalIgnoreCase));
 
         if (parameter == null)
         {

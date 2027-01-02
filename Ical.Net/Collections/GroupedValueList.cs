@@ -1,4 +1,4 @@
-﻿//
+//
 // Copyright ical.net project maintainers and contributors.
 // Licensed under the MIT license.
 //
@@ -17,6 +17,10 @@ public class GroupedValueList<TGroup, TInterface, TItem, TValueType> :
     where TInterface : class, IGroupedObject<TGroup>, IValueObject<TValueType>
     where TItem : new()
 {
+    public GroupedValueList() { }
+
+    private protected GroupedValueList(IEqualityComparer<TGroup> comparer) : base(comparer) { }
+
     public virtual void Set(TGroup group, TValueType? value)
         => Set(group, new[] { value });
 

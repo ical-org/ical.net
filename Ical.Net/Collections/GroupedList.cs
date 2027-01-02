@@ -19,7 +19,14 @@ public class GroupedList<TGroup, TItem> :
     where TItem : class, IGroupedObject<TGroup>
 {
     private readonly List<MultiLinkedList<TItem>> _lists = new();
-    private readonly Dictionary<TGroup, MultiLinkedList<TItem>> _dictionary = new();
+    private readonly Dictionary<TGroup, MultiLinkedList<TItem>> _dictionary;
+
+    public GroupedList() : this(null) { }
+
+    private protected GroupedList(IEqualityComparer<TGroup>? comparer)
+    {
+        _dictionary = new(comparer);
+    }
 
     private MultiLinkedList<TItem> EnsureList(TGroup group)
     {

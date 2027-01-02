@@ -596,4 +596,51 @@ public class SerializationTests2
         Assert.That(calendar!.Events, Has.Count.EqualTo(1));
         Assert.That(calendar.Events.Single().Start, Is.TypeOf<CalDateTime>());
     }
+
+    [Test]
+    public void DeserializeParameterNamesCaseInsensitively()
+    {
+        var ics = """
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            DTSTART;tzid=Europe/Berlin:20270101T120000
+            ATTENDEE;cn=Jane:mailto:jane@example.com
+            END:VEVENT
+            END:VCALENDAR
+            """;
+
+        var calendar = CalendarSerializer.Deserialize<Calendar>(ics);
+        var serialized = CalendarSerializer.Serialize(calendar);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(calendar.Events.Single().Start!.TzId, Is.EqualTo("Europe/Berlin"));
+            Assert.That(calendar.Events.Single().Attendees.Single().CommonName, Is.EqualTo("Jane"));
+            Assert.That(serialized, Does.Contain("DTSTART;TZID=Europe/Berlin:20270101T120000"));
+        }
+    }
+
+    [Test]
+    public void ParameterNamesAddedInCodeMatchCaseInsensitively()
+    {
+        // Properties and data types use different parameter collection implementations
+        IParameterCollection[] collections = [new CalendarProperty().Parameters, new Attendee().Parameters];
+
+        foreach (var parameters in collections)
+        {
+            parameters.Add("cn", "Jane");
+            parameters.Set("CN", "John");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(parameters.Count, Is.EqualTo(1));
+                Assert.That(parameters.ContainsKey("CN"), Is.True);
+                Assert.That(parameters.Get("Cn"), Is.EqualTo("John"));
+                Assert.That(parameters.GetMany("CN"), Is.EqualTo(new[] { "John" }));
+            }
+
+            parameters.Remove("cN");
+            Assert.That(parameters, Is.Empty);
+        }
+    }
 }
