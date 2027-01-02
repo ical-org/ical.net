@@ -18,13 +18,13 @@ public abstract class CalendarPropertyConverter
 
     public abstract bool CanConvert(Type typeToConvert);
 
-    public abstract bool IsValueBase64(IParameterCollection container);
+    public abstract bool IsValueBase64(IParameterCollection parameters);
 
     internal abstract object? ReadObject(CalendarReader reader, IParameterCollection parameters);
 
     internal abstract void WriteObject(CalendarWriter writer, object value, IParameterCollection parameters);
 
-    internal abstract void WriteObjectParameters(CalendarWriter writer, IParameterCollection container);
+    internal abstract void WriteObjectParameters(CalendarWriter writer, IParameterCollection parameters);
 
     internal CalendarProperty ReadProperty(
         CalendarReader reader,
